@@ -1,7 +1,6 @@
-name: Shani reminders
+name: Shani reminders (old backup, off)
+# Reminders now run on Google Cloud every minute. This is kept only for a manual run.
 on:
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +14,7 @@ jobs:
           sparse-checkout: .github/scripts
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install
         working-directory: .github/scripts
         run: npm init -y >/dev/null && npm install --no-audit --no-fund firebase-admin@12 web-push@3

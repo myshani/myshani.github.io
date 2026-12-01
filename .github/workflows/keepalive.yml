@@ -1,19 +1,10 @@
-name: Keep reminders running
-# GitHub pauses scheduled jobs after 60 days without activity; this touches a file once a month.
+name: Keep alive (off)
 on:
-  schedule:
-    - cron: '17 3 1 * *'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
-  keepalive:
+  noop:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: |
-          date -u +%Y-%m-%dT%H:%MZ > .github/keepalive.txt
-          git config user.name "shani-bot"
-          git config user.email "shani-bot@users.noreply.github.com"
-          git add .github/keepalive.txt
-          git commit -m "keepalive" && git push || true
+      - run: echo off
