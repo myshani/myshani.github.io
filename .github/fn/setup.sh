@@ -13,8 +13,9 @@ echo "== permissions for $SA"
 for ROLE in roles/cloudbuild.builds.builder roles/datastore.user roles/logging.logWriter roles/artifactregistry.writer; do
   gcloud projects add-iam-policy-binding $P --member=serviceAccount:$SA --role=$ROLE --condition=None -q >/dev/null || true
 done
-echo "== deploying function (2-4 min)"
-gcloud functions deploy shani-remind --gen2 --runtime=nodejs20 --region=$R --source=. --entry-point=remind --trigger-http --no-allow-unauthenticated --memory=256Mi --max-instances=1 --timeout=60s --service-account=$SA -q
+RT=$(gcloud functions runtimes list --region=$R --format="value(name)" 2>/dev/null | grep "^nodejs[0-9]*$" | sort -V | tail -1); RT=${RT:-nodejs22}
+echo "== deploying function on $RT (2-4 min)"
+gcloud functions deploy shani-remind --gen2 --runtime=$RT --region=$R --source=. --entry-point=remind --trigger-http --no-allow-unauthenticated --memory=256Mi --max-instances=1 --timeout=60s --service-account=$SA -q
 URL=$(gcloud functions describe shani-remind --gen2 --region=$R --format='value(serviceConfig.uri)')
 gcloud run services add-iam-policy-binding shani-remind --region=$R --member=serviceAccount:$SA --role=roles/run.invoker -q >/dev/null
 echo "== every-minute timer"
