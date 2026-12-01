@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#e6edfc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Shani</title>
+<script>try{if(!localStorage.getItem("shani:uid"))document.documentElement.classList.add("locked")}catch(e){document.documentElement.classList.add("locked")}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -103,6 +104,13 @@ main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
 .panel h2{font-size:15px;color:var(--mute);font-weight:600;margin:4px 6px 6px}
 .panel button{text-align:left;padding:0 14px;border-radius:12px;background:var(--soft);height:48px}
 .panel .danger{color:var(--none)}
+html.locked body>*:not(#loginSheet):not(#toast){display:none!important}
+html.locked #loginSheet{display:flex!important}
+#loginSheet{background:var(--bg);align-items:center;z-index:50}
+#loginSheet .panel{border-radius:18px;background:transparent;max-width:420px;padding:24px 20px;gap:10px}
+.gate-logo{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:14px}
+.gate-logo img{width:96px;height:96px;border-radius:22px}
+.gate-logo span{font-family:Orbitron,system-ui,sans-serif;font-weight:700;font-size:26px;letter-spacing:.18em;color:var(--ink)}
 .panel input[type=email],.panel input[type=password]{height:52px;font-size:17px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:0 14px;font-family:inherit;width:100%}
 .panel textarea{width:100%;flex:1;min-height:46vh;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:16px;line-height:1.5;font-family:inherit;resize:none}
 .panel .row{display:flex;gap:8px}.panel .row button{flex:1;text-align:center}
@@ -199,7 +207,7 @@ main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
   <button id="copyBk">Copy backup</button>
   <button id="importFile">Import entries from file</button>
   <button id="restoreBk">Restore from backup</button>
-  <button id="acctBtn">Sign in</button>
+  <button id="acctBtn">Sign out</button>
   <input type="file" id="importIn" accept=".json,application/json" hidden>
   <button id="closeMenu" style="text-align:center">Close</button>
 </div></div>
@@ -251,13 +259,12 @@ main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
   <div id="sRes" class="rv-body"></div>
 </div></div>
 <div class="sheet" id="loginSheet"><div class="panel">
-  <h2 class="wordmark" style="font-size:15px">Shani</h2>
-  <p class="hint" id="loginHint">Sign in so your pages sync between phone and laptop.</p>
+  <div class="gate-logo"><img src="icon-192.png" alt=""><span>SHANI</span></div>
   <input type="email" id="lgEmail" autocomplete="username" placeholder="Email" aria-label="Email">
   <input type="password" id="lgPass" autocomplete="current-password" placeholder="Password" aria-label="Password">
   <div class="row" style="margin-top:6px"><button id="lgNew">Create account</button><button id="lgGo" class="primary">Sign in</button></div>
   <button id="lgForgot" style="text-align:center;background:none;height:40px">Forgot password</button>
-  <button id="lgLater" style="text-align:center;background:none;height:40px">Not now, use on this device</button>
+  <p class="hint" id="loginHint" style="text-align:center"></p>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -1054,22 +1061,23 @@ const FBV = 'https://www.gstatic.com/firebasejs/10.12.5/';
 const loadJs = src => new Promise((ok, no) => { const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = no; document.head.appendChild(t) });
 let fbAuth = null, unsub = null;
 const lg = $('loginSheet');
-function showLogin(msg){ $('loginHint').textContent = msg || 'Sign in so your pages sync between phone and laptop.'; menu.classList.remove('open'); lg.classList.add('open'); }
-function setAcct(u){ $('acctTxt').textContent = u ? 'Signed in as ' + u.email : 'Not signed in'; $('acctBtn').textContent = u ? 'Sign out' : 'Sign in' }
+function wipeLocal(){ for (const k of S.keys()) S.del(k); stamps = {}; pendingKeys.clear() }
+function lock(msg){ document.querySelectorAll('.sheet.open').forEach(x => x.classList.remove('open')); document.documentElement.classList.add('locked'); $('loginHint').textContent = msg || ''; }
+function unlock(){ document.documentElement.classList.remove('locked'); lg.classList.remove('open') }
+function setAcct(u){ $('acctTxt').textContent = u ? 'Signed in as ' + u.email : 'Not signed in'; $('acctBtn').textContent = 'Sign out' }
 function fbErr(e){ const c = (e && e.code) || ''; return c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found') ? 'Email or password is wrong' : c.includes('email-already') ? 'An account with this email exists. Tap Sign in' : c.includes('weak-password') ? 'Password needs at least 6 characters' : c.includes('invalid-email') ? 'That email looks wrong' : c.includes('network') ? 'No internet right now' : 'Couldn’t sign in, try again' }
 async function lgDo(create){
   const em = $('lgEmail').value.trim(), pw = $('lgPass').value;
   if (!fbAuth) { toast('Still connecting, try again in a moment'); return }
   if (!em || !pw) { toast('Enter email and password'); return }
-  try { create ? await fbAuth.createUserWithEmailAndPassword(em, pw) : await fbAuth.signInWithEmailAndPassword(em, pw); $('lgPass').value = ''; lg.classList.remove('open') }
+  try { create ? await fbAuth.createUserWithEmailAndPassword(em, pw) : await fbAuth.signInWithEmailAndPassword(em, pw); $('lgPass').value = ''; }
   catch (e) { toast(fbErr(e)) }
 }
 $('lgGo').onclick = () => lgDo(false);
 $('lgNew').onclick = () => lgDo(true);
 $('lgPass').addEventListener('keydown', e => { if (e.key === 'Enter') lgDo(false) });
-$('lgLater').onclick = () => { S.raw('shani:later', '1'); lg.classList.remove('open') };
 $('lgForgot').onclick = async () => { const em = $('lgEmail').value.trim(); if (!em) { toast('Type your email first'); return } try { await fbAuth.sendPasswordResetEmail(em); toast('Reset link sent to ' + em) } catch (e) { toast(fbErr(e)) } };
-$('acctBtn').onclick = async () => { if (fbAuth && fbAuth.currentUser) { await fbAuth.signOut(); toast('Signed out. Pages stay on this device') } else showLogin() };
+$('acctBtn').onclick = async () => { if (fbAuth) await fbAuth.signOut() };
 function startSync(uid){
   const col = firebase.firestore().collection('users').doc(uid).collection('shani');
   syncCol = {
@@ -1097,8 +1105,8 @@ function startSync(uid){
     fbAuth.onAuthStateChanged(u => {
       setAcct(u);
       if (unsub) { unsub(); unsub = null } syncCol = null; syncReady = false;
-      if (u) { S.raw('shani:uid', u.uid); startSync(u.uid) }
-      else { setSync('off'); if (S.get('shani:later') !== '1') showLogin() }
+      if (u) { const prev = S.get('shani:uid'); if (prev && prev !== u.uid) wipeLocal(); S.raw('shani:uid', u.uid); unlock(); load(); startSync(u.uid) }
+      else { setSync('off'); if (S.get('shani:uid')) wipeLocal(); lock(); load() }
     });
   } catch (e) { setSync('off') }
 })();
