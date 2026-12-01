@@ -587,15 +587,16 @@ main.addEventListener('touchend', () => {
 });
 
 /* Trackpad: two-finger swipe left/right changes day (one step per gesture) */
-let wx = 0, wLock = false, wTimer = 0;
+let wx = 0, wLock = false, wTimer = 0, wAt = 0;
 window.addEventListener('wheel', e => {
-  if (busy || document.documentElement.classList.contains('locked') || document.querySelector('.sheet.open')) return;
+  if (document.documentElement.classList.contains('locked') || document.querySelector('.sheet.open')) return;
   if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
   e.preventDefault();
-  clearTimeout(wTimer); wTimer = setTimeout(() => { wx = 0; wLock = false }, 220);
-  if (wLock) return;
+  /* One swipe = one day: stay locked until the fingers and the Mac's glide have fully stopped */
+  clearTimeout(wTimer); wTimer = setTimeout(() => { wx = 0; wLock = false }, 400);
+  if (wLock || busy || Date.now() - wAt < 900) return;
   wx += e.deltaX;
-  if (Math.abs(wx) > 60) { wLock = true; go(wx > 0 ? 1 : -1); wx = 0 }
+  if (Math.abs(wx) > 60) { wLock = true; wAt = Date.now(); go(wx > 0 ? 1 : -1); wx = 0 }
 }, { passive: false });
 
 /* Buttons and keys */
