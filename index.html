@@ -416,6 +416,33 @@ function setHead(word, score){
   if (m) page.firstElementChild.textContent = line; else { const d = document.createElement('div'); d.textContent = line; page.prepend(d) }
   classify(); save(); snap();
 }
+/* Task blocks (the two blocks below Dispatches/Bookings; on Sunday the block above the daily list):
+   blank → X → # → ₹. Daily mandatory list keeps its order. */
+const RANK = { X: 1, '#': 2, '₹': 3 };
+function sortTasks(){
+  const els = [...page.children]; const groups = []; let g = [];
+  els.forEach((el, i) => { const t = el.textContent.trim(); if (i === 0 && HEAD.test(t)) return; if (isRuleT(t)) { if (g.length) groups.push(g); g = []; return } g.push(el) });
+  if (g.length) groups.push(g);
+  const has = gr => gr.some(el => el.textContent.trim() && !isSecT(el.textContent.trim()));
+  const dmI = groups.map(has).lastIndexOf(true);
+  const dI = groups.findIndex(gr => gr.some(el => /^(Dispatches|Bookings)\b/i.test(stripMark(el.textContent.trim()))));
+  const pick = dI >= 0 ? groups.slice(dI + 1, dmI) : (dmI >= 2 ? [groups[dmI - 1]] : []);
+  let moved = false;
+  for (const gr of pick) {
+    let run = [];
+    const flush = () => {
+      if (run.length < 2) { run = []; return }
+      const filled = run.filter(el => el.textContent.trim()), blank = run.filter(el => !el.textContent.trim());
+      const sorted = filled.map((el, i) => [el, RANK[markOf(el.textContent.trim())] || 0, i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]).concat(blank);
+      if (sorted.some((el, i) => el !== run[i])) { const anchor = run[run.length - 1].nextSibling; sorted.forEach(el => page.insertBefore(el, anchor)); moved = true }
+      run = [];
+    };
+    for (const el of gr) { if (isSecT(el.textContent.trim())) flush(); else run.push(el) }
+    flush();
+  }
+  return moved;
+}
+function resort(){ if (sortTasks()) { classify(); save(); if (typeof snap === 'function') snap() } }
 function render(text){
   page.innerHTML = text.split('\n').map(l => `<div>${l ? esc(l) : '<br>'}</div>`).join('');
   classify();
@@ -440,6 +467,7 @@ function load(){
   let saved = S.get('shani:d:' + key(cur));
   if (saved !== null) { const w = withFast(saved, cur); if (w !== saved) { S.set('shani:d:' + key(cur), w); saved = w } }
   render(saved ?? fill(cur));
+  if (saved !== null && sortTasks()) { classify(); save() }
   label();
   scroller.scrollTop = 0;
   btns();
@@ -526,7 +554,7 @@ page.addEventListener('paste', e => {
   const t = (e.clipboardData || window.clipboardData).getData('text/plain');
   document.execCommand('insertText', false, t);
 });
-page.addEventListener('blur', () => { if (saveTimer) save() });
+page.addEventListener('blur', () => { if (saveTimer) save(); resort() });
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) save(); if (!document.hidden && !busy && document.activeElement !== page) { const t = today(); if (window._lastSeen && key(window._lastSeen) !== key(t) && key(cur) === key(window._lastSeen)) { cur = t; load() } window._lastSeen = t } });
 window._lastSeen = today();
 window.addEventListener('pagehide', () => { if (saveTimer) save() });
@@ -824,6 +852,7 @@ page.addEventListener('pointerdown', e => {
   else if (m === '#' || m === 'X') ln.textContent = t.replace(/^(#|X)(\s)/, '₹$2').replace(/(\s)(#|X|x)$/, '$1₹');
   else ln.textContent = t + ' ₹';
   classify(); save(); snap(); updateBar();
+  if (document.activeElement !== page) resort();
 });
 
 /* One-time update: IET section removed */
