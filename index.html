@@ -146,7 +146,7 @@ html.locked #loginSheet{display:flex!important}
 .panel .cal-grid button.csel{background:var(--gold);color:var(--onGold);font-weight:700}
 .panel .cal-grid button:active{background:var(--gold);color:var(--onGold)}
 .rv-panel{height:92vh;padding-bottom:0}
-.rv-top{display:flex;align-items:center;justify-content:space-between}.rv-top h2{margin:4px 6px}.rv-top button{background:none;text-align:center;padding:0}
+.rv-top{display:flex;align-items:center;justify-content:space-between}.rv-top h2{margin:4px 6px}.rv-top button{background:none;text-align:center;padding:0}.rv-top .rv-backbtn{font-size:16px;font-weight:700;color:var(--gold);height:44px;padding:0 8px;width:auto;text-align:left}
 #rvPick{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 16px/1 inherit;font-family:inherit;padding:0 12px}
 .rv-body{flex:1;overflow-y:auto;padding:6px 0 calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .rv-card{background:var(--bg);border-radius:16px;padding:12px 14px;line-height:1.45}
@@ -164,6 +164,16 @@ html.locked #loginSheet{display:flex!important}
 .rep-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--soft)}.rep-row span{flex:1}.rep-row small{color:var(--mute);white-space:nowrap}.rep-row button{width:36px;height:36px;padding:0;text-align:center;background:none;color:var(--none);font-size:18px}
 .rep-add{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.rep-add select,.rep-add input{font:inherit;font-size:15px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px;min-width:0}
 .rep-list{overflow:auto;max-height:40vh}
+.rv-p{margin:0 0 6px;font-size:16px;line-height:1.5}
+.hb{padding:10px 0;border-top:1px solid var(--soft)}.hb:first-of-type{border-top:0}
+.hb-top{display:flex;justify-content:space-between;gap:8px;font-size:16px}.hb-lab{font-size:13px;font-weight:700;color:var(--mute);white-space:nowrap}
+.hb-num{font-size:14px;color:var(--mute);margin:2px 0}
+.hb-bar{flex:1;height:10px;border-radius:5px;background:var(--soft);overflow:hidden;margin:4px 0}.hb-bar i{display:block;height:100%;background:var(--gold);border-radius:5px}
+.hb-days{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin-top:4px}.hb-days span{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:5px;font-size:12px;font-weight:800}
+.hb-days .dy{background:var(--gold);color:var(--onGold)}.hb-days .dn{border:1.5px solid var(--ink);color:var(--ink)}.hb-days .d0{background:transparent}
+.hb-ini span{aspect-ratio:auto;font-size:10px;font-weight:600;color:var(--mute)}
+.wk{display:grid;grid-template-columns:112px 1fr 44px;align-items:center;gap:8px;font-size:14px;padding:2px 0}.wk b{text-align:right}
+.rv-back2{margin:4px 0 8px;height:52px;border-radius:14px;font-weight:700;text-align:center}
 .rv-hab{padding:6px 0}.rv-bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin:2px 0}.rv-bar i{display:block;height:100%;border-radius:3px}
 @media (prefers-reduced-motion:reduce){.slide{transition:none}}
 </style>
@@ -259,7 +269,7 @@ html.locked #loginSheet{display:flex!important}
   <div class="row" style="margin-top:6px"><button id="repClose">Close</button><button id="repAdd" class="primary">Add</button></div>
 </div></div>
 <div class="sheet" id="reviewSheet"><div class="panel rv-panel">
-  <div class="rv-top"><h2>Fortnightly review</h2><button id="rvClose" aria-label="Close review">✕</button></div>
+  <div class="rv-top"><button id="rvClose" class="rv-backbtn" aria-label="Back">← Back</button><h2>Fortnightly review</h2><span style="width:72px"></span></div>
   <select id="rvPick" aria-label="Choose fortnight"></select>
   <div id="rvBody" class="rv-body"></div>
 </div></div>
@@ -990,17 +1000,14 @@ function analyze(end){
   const avg = scores.length ? scores.reduce((a, b) => a + b.s, 0) / scores.length : null;
   const hab = {};
   for (const x of written) {
-    if (!x.p.dm.some(l => markOf(l))) continue; /* day where habits weren't ticked individually: not tracked */
-    for (const l of x.p.dm) {
-    const name = stripMark(l).replace(/^\d+[.)]\s*/, ''); if (!name) continue;
-    const h = hab[name] || (hab[name] = { name, n: 0, done: 0, seq: [] });
-    const ok = markOf(l) === '₹'; h.n++; if (ok) h.done++; h.seq.push(ok);
-  } }
-  const habits = Object.values(hab).map(h => {
-    let cur = 0; for (let i = h.seq.length - 1; i >= 0 && h.seq[i]; i--) cur++;
-    let best = 0, run = 0; for (const v of h.seq) { run = v ? run + 1 : 0; best = Math.max(best, run) }
-    return { ...h, pct: h.done / h.n, cur, best };
-  }).sort((a, b) => b.pct - a.pct);
+    const st = dayHabits(x.d); if (!st) continue;   /* day where habits weren't ticked individually: not tracked */
+    for (const [name, ok] of Object.entries(st)) {
+      const h = hab[name] || (hab[name] = { name, n: 0, done: 0, seq: [] });
+      h.n++; if (ok) h.done++; h.seq.push(ok);
+    }
+  }
+  const order = habitCanon().map(c => c.name);
+  const habits = Object.values(hab).map(h => ({ ...h, pct: h.done / h.n })).sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
   const tasks = {}; let tDone = 0, tRe = 0, tNo = 0, dispatchDays = 0;
   for (const x of written) {
     if (x.p.others.some(l => /^(Dispatches|Bookings)\s*-\s*\S/i.test(stripMark(l)))) dispatchDays++;
@@ -1018,63 +1025,91 @@ function analyze(end){
     .sort((a, b) => b.slips - a.slips || b.age - a.age).slice(0, 5);
   return { end, start: addDays(end, -13), days, written, scores, avg, habits, avoided, tDone, tRe, tNo, dispatchDays, iams: [...new Set(written.map(x => x.p.iam).filter(Boolean).map(w => w.length > 32 ? w.slice(0, 30) + '…' : w))] };
 }
-/* Habit streaks across all history + heat maps */
-const nameOf = l => stripMark(l).replace(/^\d+[.)]\s*/, '');
-function dmState(d, name){
-  const t = S.get('shani:d:' + key(d)); if (t === null) return 'none';
-  const p = parseDay(t); if (!p.dm.some(l => markOf(l))) return 'untracked';
-  const l = p.dm.find(x => nameOf(x) === name); if (!l) return 'skip';
-  return markOf(l) === '₹' ? 'y' : 'n';
+/* ===== Daily list habits: each line is matched to one of the template's habits by its main words.
+   Numbers and anything in brackets are ignored ("Give back 6.5k" = Give back). ₹ or # = done, X or no mark = not done. ===== */
+const STOPW = new Set(['and','or','with','on','the','than','of','to','a','an','for','in','best','more','my']);
+const toks = t => stripMark(t).toLowerCase().replace(/\(.*?\)|\[.*?\]|\{.*?\}/g, ' ').replace(/z/g, 's').replace(/[^a-z0-9.\s]/g, ' ')
+  .split(/\s+/).filter(w => w.length > 1 && !/^\d/.test(w) && !STOPW.has(w)).map(w => w.slice(0, 5));
+let _canon = null, _canonSrc = '';
+function habitCanon(){
+  const src = tpl() + '\u0001' + tplSun(); if (_canon && _canonSrc === src) return _canon;
+  const list = [];
+  for (const t of [tpl(), tplSun()]) parseDay0(t).dm.forEach((l, i) => { const name = stripMark(l).replace(/\(.*?\)/g, '').replace(/\s{2,}/g, ' ').trim(); if (name && !list.some(c => c.name === name)) list.push({ name, i, tk: toks(l) }) });
+  const df = {}; list.forEach(c => new Set(c.tk).forEach(w => df[w] = (df[w] || 0) + 1));
+  list.forEach(c => c.w = Object.fromEntries(c.tk.map(w => [w, 1 / df[w]])));
+  _canonSrc = src; return (_canon = list);
 }
+function canonOf(line, idx){
+  const tk = toks(line); if (!tk.length) return null; let best = null, bs = 0;
+  for (const c of habitCanon()) { let sc = 0; for (const w of tk) if (c.w[w]) sc += c.w[w]; if (!sc) continue; if (c.i === idx) sc += .3; if (sc > bs) { bs = sc; best = c } }
+  return best ? best.name : null;
+}
+const _dh = new Map();
+function dayHabits(d){                       /* {habit name: done?} for a day, or null when not tracked */
+  const t = S.get('shani:d:' + key(d)); if (t === null) return null;
+  const hit = _dh.get(t); if (hit !== undefined) return hit;
+  const p = parseDay(t); let out = null;
+  if (p.dm.some(l => markOf(l))) { out = {}; p.dm.forEach((l, i) => { const n = canonOf(l, i); if (n && !(n in out)) { const m = markOf(l); out[n] = m === '₹' || m === '#' } }) }
+  if (_dh.size > 3000) _dh.clear(); _dh.set(t, out); return out;
+}
+function dmState(d, name){ const h = dayHabits(d); if (!h) return S.get('shani:d:' + key(d)) === null ? 'none' : 'untracked'; return !(name in h) ? 'skip' : h[name] ? 'y' : 'n' }
 function streaks(name, end){
-  const tk = key(today());
-  let cur = 0;
+  const tk = key(today()); let cur = 0;
   for (let i = 0, d = end; i < 1500; i++, d = addDays(d, -1)) {
     const st = dmState(d, name);
-    if (st === 'y') cur++;
-    else if (st === 'skip' || (key(d) === tk && st !== 'untracked')) continue;
-    else break;
+    if (st === 'y') cur++; else if (st === 'skip' || (key(d) === tk && st !== 'untracked')) continue; else break;
   }
   const first = earliestDay(); let best = 0, run = 0;
-  if (first) for (let d = first; key(d) <= key(end); d = addDays(d, 1)) {
-    const st = dmState(d, name);
-    if (st === 'y') { run++; best = Math.max(best, run) } else if (st !== 'skip' && key(d) !== tk) run = 0;
-  }
+  if (first) for (let d = first; key(d) <= key(end); d = addDays(d, 1)) { const st = dmState(d, name); if (st === 'y') { run++; best = Math.max(best, run) } else if (st !== 'skip' && key(d) !== tk) run = 0 }
   return { cur, best: Math.max(best, cur) };
 }
-function dayLevel(d){
-  const t = S.get('shani:d:' + key(d)); if (t === null) return 0;
-  const p = parseDay(t); if (!p.dm.length || !p.dm.some(l => markOf(l))) return 0;
-  const f = p.dm.filter(l => markOf(l) === '₹').length / p.dm.length;
-  return f >= .9 ? 4 : f >= .65 ? 3 : f >= .4 ? 2 : f > 0 ? 1 : 0;
-}
-function heatCal(end){
-  const start = addDays(end, -(12 * 7) + 1), tk = key(today());
-  const lead = (start.getDay() + 6) % 7; let h = '<i style="visibility:hidden"></i>'.repeat(lead);
-  for (let d = start; key(d) <= key(end); d = addDays(d, 1)) h += `<i class="l${dayLevel(d)}${key(d) === tk ? ' t' : ''}" title="${fmtD(d)}"></i>`;
-  return h;
+function weekRows(end){
+  const rows = []; let e = addDays(end, -((end.getDay() + 6) % 7) + 6); if (e > end) e = end;
+  for (let w = 0; w < 8; w++) {
+    const start = addDays(e, -((e.getDay() + 6) % 7)); let n = 0, y = 0;
+    for (let d = start; key(d) <= key(e); d = addDays(d, 1)) { const h = dayHabits(d); if (h) for (const v of Object.values(h)) { n++; if (v) y++ } }
+    rows.push({ start, pct: n ? y / n : null }); e = addDays(start, -1);
+  }
+  return rows;
 }
 function reviewHTML(r, prev){
-  const pct = v => Math.round(v * 100) + '%';
-  const focus = [];
-  const weak = [...r.habits].filter(h => h.pct < .6).sort((a, b) => a.pct - b.pct)[0];
-  if (weak) focus.push(`Fix <b>${esc(weak.name)}</b>: done ${weak.done} of ${weak.n} days.`);
-  if (r.avoided[0]) focus.push(`Finish or drop <b>${esc(r.avoided[0].name)}</b>: open for ${r.avoided[0].age} days, slipped ${r.avoided[0].slips} times.`);
-  if (r.avg !== null && prev && prev.avg !== null && r.avg < prev.avg - .2) focus.push(`Your score fell from ${prev.avg.toFixed(1)} to ${r.avg.toFixed(1)}. Protect your best habits first.`);
-  if (r.written.length < 10) focus.push(`Write Shani every day: ${r.written.length} of 14 days written.`);
-  if (!focus.length) focus.push('Strong fortnight. Keep the same rhythm and raise one habit to 100%.');
-  const trend = r.avg === null ? '' : prev && prev.avg !== null ? (r.avg >= prev.avg ? `▲ from ${prev.avg.toFixed(1)}` : `▼ from ${prev.avg.toFixed(1)}`) : '';
-  const best = r.scores.length ? r.scores.reduce((a, b) => b.s > a.s ? b : a) : null, worst = r.scores.length ? r.scores.reduce((a, b) => b.s < a.s ? b : a) : null;
+  const P = v => Math.round(v * 100) + '%';
+  const H = r.habits, tot = H.reduce((a, h) => a + h.n, 0), dn = H.reduce((a, h) => a + h.done, 0);
+  const ptot = prev ? prev.habits.reduce((a, h) => a + h.n, 0) : 0, pdn = prev ? prev.habits.reduce((a, h) => a + h.done, 0) : 0;
+  const strong = [...H].sort((a, b) => b.pct - a.pct || b.n - a.n)[0], weak = [...H].sort((a, b) => a.pct - b.pct || b.n - a.n)[0];
+  const sum = [];
+  if (tot) sum.push(`You did <b>${P(dn / tot)}</b> of your daily list (${dn} of ${tot} ticks)` + (ptot ? `, ${dn / tot >= pdn / ptot ? 'up' : 'down'} from ${P(pdn / ptot)} last fortnight.` : '.'));
+  else sum.push('No ticked daily-list days in this fortnight yet.');
+  if (strong && weak && strong !== weak) sum.push(`Best habit: <b>${esc(strong.name)}</b> (${strong.done} of ${strong.n} days). Weakest: <b>${esc(weak.name)}</b> (${weak.done} of ${weak.n} days).`);
+  if (r.avg !== null) sum.push(`Average day score <b>${r.avg.toFixed(1)}/5</b>` + (prev && prev.avg !== null ? `, ${r.avg >= prev.avg ? 'up' : 'down'} from ${prev.avg.toFixed(1)}.` : '.'));
+  sum.push(`You wrote Shani on ${r.written.length} of 14 days.`);
+  const todo = [];
+  const weakOnes = [...H].filter(h => h.pct < .6).sort((a, b) => a.pct - b.pct);
+  weakOnes.slice(0, 2).forEach(h => todo.push(`Do <b>${esc(h.name)}</b> every day. It was done on only ${h.done} of ${h.n} days.`));
+  if (r.avoided[0]) todo.push(`Finish or drop <b>${esc(r.avoided[0].name)}</b>. It has been open ${r.avoided[0].age} days and put off ${r.avoided[0].slips} times.`);
+  if (r.written.length < 10) todo.push(`Open Shani every day: only ${r.written.length} of 14 days were written.`);
+  if (!todo.length) todo.push('Great fortnight. Keep the same rhythm and push one more habit to every single day.');
+  const lab = p => p >= .8 ? 'Strong' : p >= .6 ? 'OK' : 'Needs work';
+  const sorted = [...H].sort((a, b) => a.pct - b.pct);
+  const dayInit = r.days.map(x => '<span>' + 'SMTWTFS'[x.d.getDay()] + '</span>').join('');
+  const habRow = h => { const sk = streaks(h.name, r.end);
+    const dots = r.days.map(x => { const st = dmState(x.d, h.name); return `<span class="${st === 'y' ? 'dy' : st === 'n' ? 'dn' : 'd0'}" title="${fmtD(x.d)}">${st === 'y' ? '✓' : st === 'n' ? '✕' : ''}</span>` }).join('');
+    return `<div class="hb"><div class="hb-top"><b>${esc(h.name)}</b><span class="hb-lab">${lab(h.pct)}</span></div>
+      <div class="hb-num">${h.done} of ${h.n} days · ${P(h.pct)}</div>
+      <div class="hb-bar"><i style="width:${P(h.pct)}"></i></div>
+      <div class="hb-days">${dots}</div><div class="hb-days hb-ini">${dayInit}</div>
+      <div class="hb-num">${sk.cur ? `In a row now: <b>${sk.cur} day${sk.cur > 1 ? 's' : ''}</b>` : 'Not in a row right now'} · best ever ${sk.best} days</div></div>` };
+  const weeks = weekRows(r.end).filter(w => w.pct !== null);
   return `
-  <div class="rv-card rv-focus"><h3>Focus for the next fortnight</h3><ol>${focus.slice(0, 3).map(f => `<li>${f}</li>`).join('')}</ol></div>
-  <div class="rv-card"><h3>Score</h3>
-    <div class="rv-big">${r.avg === null ? '–' : r.avg.toFixed(1)}<small>/5 average</small> <span class="rv-trend">${trend}</span></div>
-    <p class="rv-muted">${r.scores.length} scored days · ${r.written.length} of 14 days written${best ? ` · best ${fmtD(best.d)} (${best.s}) · lowest ${fmtD(worst.d)} (${worst.s})` : ''}</p>
-    ${r.iams.length ? `<p class="rv-muted">I am: ${r.iams.map(esc).join(', ')}</p>` : ''}</div>
-  <div class="rv-card"><h3>Immediate attention</h3>${r.avoided.length ? r.avoided.map(t => `<div class="rv-row"><span>${esc(t.name)}</span><span class="rv-tag">${t.age}d · ${t.slips}×</span></div>`).join('') : '<p class="rv-muted">Nothing avoided. Every marked task was closed.</p>'}
-    <p class="rv-muted">Tasks: ${r.tDone} done ₹ · ${r.tRe} re-work # · ${r.tNo} not started X · Dispatches/Bookings filled ${r.dispatchDays} days</p></div>
-  <div class="rv-card"><h3>Daily mandatory working</h3>${r.habits.length ? r.habits.map(h => { const sk = streaks(h.name, r.end); const strip = r.days.map(x => { const st = dmState(x.d, h.name); return `<i class="${st === 'y' ? 'y' : st === 'n' ? 'n' : ''}" title="${fmtD(x.d)}"></i>` }).join(''); return `<div class="rv-hab"><div class="rv-row"><span>${esc(h.name)}</span><span>${h.done}/${h.n} · ${pct(h.pct)}</span></div><div class="hm">${strip}</div><div class="rv-muted">${sk.cur ? `<span class="fire">🔥 ${sk.cur}-day streak</span>` : 'No streak right now'} · best ever ${sk.best} days</div></div>` }).join('') : '<p class="rv-muted">No daily mandatory entries in this period yet.</p>'}<p class="rv-muted">Each square is one day of this fortnight: green done, red missed.</p></div>
-  <div class="rv-card"><h3>Heat map: last 12 weeks</h3><div class="hmc">${heatCal(r.end)}</div><p class="rv-muted">One square per day (columns are weeks, Monday on top). Darker green = more of your daily mandatory list done.</p></div>`;
+  <div class="rv-card rv-focus"><h3>In short</h3>${sum.map(x => `<p class="rv-p">${x}</p>`).join('')}</div>
+  <div class="rv-card rv-focus"><h3>What to do in the next 14 days</h3><ol>${todo.slice(0, 3).map(f => `<li>${f}</li>`).join('')}</ol></div>
+  <div class="rv-card"><h3>Daily list, habit by habit</h3><p class="rv-muted" style="margin:0 0 6px">Weakest first. ✓ = done (₹ or #), ✕ = not done (X or no mark), empty = not on that day's list.</p>
+    ${H.length ? sorted.map(habRow).join('') : '<p class="rv-muted">No ticked daily-list days in this period yet.</p>'}</div>
+  <div class="rv-card"><h3>Week by week</h3><p class="rv-muted" style="margin:0 0 6px">How much of your daily list you did each week (last 8 weeks).</p>
+    ${weeks.length ? weeks.map(w => `<div class="wk"><span>Week of ${fmtD(w.start)}</span><div class="hb-bar"><i style="width:${P(w.pct)}"></i></div><b>${P(w.pct)}</b></div>`).join('') : '<p class="rv-muted">Not enough ticked days yet.</p>'}</div>
+  <div class="rv-card"><h3>Tasks that keep slipping</h3>${r.avoided.length ? r.avoided.map(t => `<div class="rv-row"><span>${esc(t.name)}</span><span>open ${t.age} days · put off ${t.slips}×</span></div>`).join('') : '<p class="rv-muted">Nothing slipping. Every marked task was closed.</p>'}
+    <p class="rv-muted">Work and personal tasks this fortnight: ${r.tDone} done ₹ · ${r.tRe} needs re-work # · ${r.tNo} not started X.</p></div>
+  <button class="rv-back2" onclick="document.getElementById('rvClose').click()">← Back to Shani</button>`;
 }
 function earliestDay(){
   let min = null; for (const k of S.keys()) if (k.startsWith('shani:d:')) { const v = k.slice(8); if (!min || v < min) min = v }
@@ -1100,7 +1135,11 @@ function showReview(){
 }
 $('rvPick').onchange = showReview;
 $('openReview').onclick = () => { menu.classList.remove('open'); openReview() };
-$('rvClose').onclick = () => $('reviewSheet').classList.remove('open');
+$('rvClose').onclick = () => { if (history.state && history.state.rv) history.back(); else $('reviewSheet').classList.remove('open') };
+/* Phone back gesture / Esc also close the review */
+new MutationObserver(() => { if ($('reviewSheet').classList.contains('open') && !(history.state && history.state.rv)) history.pushState({ rv: 1 }, '') }).observe($('reviewSheet'), { attributes: true, attributeFilter: ['class'] });
+window.addEventListener('popstate', () => $('reviewSheet').classList.remove('open'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('reviewSheet').classList.contains('open')) $('rvClose').onclick() });
 /* On a review Sunday, open that fortnight's review once */
 { const t = today(); if (dayDiff(t, ANCHOR) % 14 === 0 && !S.get('shani:rev:' + key(t))) { S.set('shani:rev:' + key(t), '1'); setTimeout(() => openReview(t), 300) } }
 
