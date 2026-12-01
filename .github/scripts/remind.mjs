@@ -83,8 +83,11 @@ for (const u of users) {
   const cfg = db.doc(`users/${u.id}/push/cfg`);
   const c = await cfg.get(); if (!c.exists || c.data().pub !== v.pub) await cfg.set({ pub: v.pub }, { merge: true });
   const subs = await db.doc(`users/${u.id}/push/subs`).get();
-  if (!subs.exists || !Object.keys(subs.data().devices || {}).length) continue;
-  for (const r of await remindersFor(u.id, started)) jobs.push({ uid: u.id, r });
+  const nDev = subs.exists ? Object.keys(subs.data().devices || {}).length : 0;
+  const mine = await remindersFor(u.id, started);
+  console.log(`user ${u.id.slice(0, 5)}…: ${nDev} device(s) with reminders on; due now/soon: ${mine.map(r => r.time).join(', ') || 'none'}`);
+  if (!nDev) continue;
+  for (const r of mine) jobs.push({ uid: u.id, r });
 }
 jobs.sort((a, b) => a.r.due - b.r.due);
 console.log(`${users.length} users, ${jobs.length} reminders in window`);
