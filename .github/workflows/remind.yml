@@ -1,0 +1,26 @@
+name: Shani reminders
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        working-directory: .github/scripts
+        run: npm init -y >/dev/null && npm install --no-audit --no-fund firebase-admin@12 web-push@3
+      - name: Send due reminders
+        working-directory: .github/scripts
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: node remind.mjs
