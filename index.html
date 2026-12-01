@@ -134,6 +134,8 @@ html.locked #loginSheet{display:flex!important}
 .sline.more{color:var(--mute);font-size:13px}
 .sline mark{background:var(--gold);color:var(--onGold);border-radius:3px;padding:0 2px}
 .cal-head{display:flex;align-items:center;justify-content:space-between}.cal-head b{font-size:17px}.cal-head button{background:none;font-size:24px;text-align:center;padding:0}
+.cal-pick{display:flex;gap:8px;flex:1;justify-content:center}
+.cal-pick select{font:inherit;font-size:16px;font-weight:700;color:var(--ink);background:var(--card,transparent);border:1px solid var(--line,#8884);border-radius:10px;padding:6px 8px;height:40px}
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 .cal-grid .cw{font-size:12px;color:var(--mute);padding:4px 0}
 .panel .cal-grid button{height:44px;min-width:0;padding:0;text-align:center;border-radius:22px;background:none;font-size:16px}
@@ -247,9 +249,9 @@ html.locked #loginSheet{display:flex!important}
 <div class="sheet" id="calSheet"><div class="panel">
   <h2 id="calHead">Move task to…</h2>
   <p class="hint" id="calFor"></p>
-  <div class="cal-head"><button id="calPrev" aria-label="Previous month">‹</button><b id="calTitle"></b><button id="calNext" aria-label="Next month">›</button></div>
+  <div class="cal-head"><button id="calPrev" aria-label="Previous month">‹</button><span class="cal-pick"><select id="calM" aria-label="Month"></select><select id="calY" aria-label="Year"></select></span><button id="calNext" aria-label="Next month">›</button></div>
   <div class="cal-grid" id="calGrid"></div>
-  <div class="row" style="margin-top:6px"><button id="calCancel">Cancel</button></div>
+  <div class="row" style="margin-top:6px"><button id="calCancel">Cancel</button><button id="calToday">Today</button></div>
 </div></div>
 <div class="sheet" id="searchSheet"><div class="panel rv-panel">
   <div class="rv-top"><h2>Search</h2><button id="sClose" aria-label="Close search">✕</button></div>
@@ -732,7 +734,11 @@ function openJump(){
 }
 function drawCal(){
   const y = calMonth.getFullYear(), m = calMonth.getMonth();
-  $('calTitle').textContent = `${MONTHS[m]} ${y}`;
+  const ks = S.keys().filter(k => k.startsWith('shani:d:')).sort(), ty = today().getFullYear();
+  const y0 = Math.min(y, ty - 1, ks.length ? +ks[0].slice(8, 12) : ty), y1 = Math.max(y, ty + 5);
+  $('calM').innerHTML = MONTHS.map((n, i) => `<option value="${i}"${i === m ? ' selected' : ''}>${n}</option>`).join('');
+  let yo = ''; for (let i = y1; i >= y0; i--) yo += `<option value="${i}"${i === y ? ' selected' : ''}>${i}</option>`;
+  $('calY').innerHTML = yo;
   const first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, dim = new Date(y, m + 1, 0).getDate();
   const tk = key(today()), ck = key(cur);
   let h = ['M','T','W','T','F','S','S'].map(w => `<span class="cw">${w}</span>`).join('') + '<span></span>'.repeat(lead);
@@ -751,6 +757,8 @@ $('calBtn').addEventListener('click', () => {
   $('calFor').textContent = pickLine ? stripMark(pickLine.textContent.trim()) : '';
   drawCal(); $('calSheet').classList.add('open');
 });
+$('calM').onchange = $('calY').onchange = () => { calMonth = new Date(+$('calY').value, +$('calM').value, 1); drawCal() };
+$('calToday').onclick = () => { const t = today(); if (calMode === 'jump') { $('calSheet').classList.remove('open'); go(0, t) } else { calMonth = new Date(t.getFullYear(), t.getMonth(), 1); drawCal() } };
 $('calPrev').onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() - 1, 1); drawCal() };
 $('calNext').onclick = () => { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + 1, 1); drawCal() };
 $('calGrid').addEventListener('click', e => {
@@ -1153,10 +1161,20 @@ function startSync(uid){
   } catch (e) { setSync('off') }
 })();
 if ('serviceWorker' in navigator) {
-  const hadSw = !!navigator.serviceWorker.controller, t0 = Date.now(); let reloaded = false;
-  /* A new version took over right after opening: reload once so it shows now, not next time */
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSw && !reloaded && Date.now() - t0 < 15000 && document.activeElement !== page) { reloaded = true; if (saveTimer) save(); location.reload() } });
-  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  /* Auto-update: check for a new version on open, when the app comes back to the front, and every 10 min.
+     When one arrives, Shani saves and reloads itself, but never while you are typing or have a panel open. */
+  const hadSw = !!navigator.serviceWorker.controller; let pending = false, done = false;
+  const safe = () => document.activeElement !== page && !document.querySelector('.sheet.open:not(#loginSheet)');
+  const apply = () => { if (done || !pending) return; if (!safe()) return; done = true; if (saveTimer) save(); location.reload() };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadSw) return; pending = true; apply() });
+  page.addEventListener('blur', () => setTimeout(apply, 300));
+  document.addEventListener('click', () => setTimeout(apply, 300));
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const check = () => reg.update().catch(() => {});
+    check(); setInterval(check, 10 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check() });
+    window.addEventListener('focus', check);
+  }).catch(() => {});
 }
 
 window.noteLocal = noteLocal;
