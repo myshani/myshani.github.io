@@ -1026,7 +1026,7 @@ function analyze(end){
   return { end, start: addDays(end, -13), days, written, scores, avg, habits, avoided, tDone, tRe, tNo, dispatchDays, iams: [...new Set(written.map(x => x.p.iam).filter(Boolean).map(w => w.length > 32 ? w.slice(0, 30) + '…' : w))] };
 }
 /* ===== Daily list habits: each line is matched to one of the template's habits by its main words.
-   Numbers and anything in brackets are ignored ("Give back 6.5k" = Give back). ₹ or # = done, X or no mark = not done. ===== */
+   Numbers and anything in brackets are ignored ("Give back 6.5k" = Give back). ₹ = done, X (or anything else) = not done. ===== */
 const STOPW = new Set(['and','or','with','on','the','than','of','to','a','an','for','in','best','more','my']);
 const toks = t => stripMark(t).toLowerCase().replace(/\(.*?\)|\[.*?\]|\{.*?\}/g, ' ').replace(/z/g, 's').replace(/[^a-z0-9.\s]/g, ' ')
   .split(/\s+/).filter(w => w.length > 1 && !/^\d/.test(w) && !STOPW.has(w)).map(w => w.slice(0, 5));
@@ -1049,7 +1049,7 @@ function dayHabits(d){                       /* {habit name: done?} for a day, o
   const t = S.get('shani:d:' + key(d)); if (t === null) return null;
   const hit = _dh.get(t); if (hit !== undefined) return hit;
   const p = parseDay(t); let out = null;
-  if (p.dm.some(l => markOf(l))) { out = {}; p.dm.forEach((l, i) => { const n = canonOf(l, i); if (n && !(n in out)) { const m = markOf(l); out[n] = m === '₹' || m === '#' } }) }
+  if (p.dm.some(l => markOf(l))) { out = {}; p.dm.forEach((l, i) => { const n = canonOf(l, i); if (n && !(n in out)) { out[n] = markOf(l) === '₹' } }) }
   if (_dh.size > 3000) _dh.clear(); _dh.set(t, out); return out;
 }
 function dmState(d, name){ const h = dayHabits(d); if (!h) return S.get('shani:d:' + key(d)) === null ? 'none' : 'untracked'; return !(name in h) ? 'skip' : h[name] ? 'y' : 'n' }
@@ -1103,7 +1103,7 @@ function reviewHTML(r, prev){
   return `
   <div class="rv-card rv-focus"><h3>In short</h3>${sum.map(x => `<p class="rv-p">${x}</p>`).join('')}</div>
   <div class="rv-card rv-focus"><h3>What to do in the next 14 days</h3><ol>${todo.slice(0, 3).map(f => `<li>${f}</li>`).join('')}</ol></div>
-  <div class="rv-card"><h3>Daily list, habit by habit</h3><p class="rv-muted" style="margin:0 0 6px">Weakest first. ✓ = done (₹ or #), ✕ = not done (X or no mark), empty = not on that day's list.</p>
+  <div class="rv-card"><h3>Daily list, habit by habit</h3><p class="rv-muted" style="margin:0 0 6px">Weakest first. ✓ = done (₹), ✕ = not done (X), empty = not on that day's list.</p>
     ${H.length ? sorted.map(habRow).join('') : '<p class="rv-muted">No ticked daily-list days in this period yet.</p>'}</div>
   <div class="rv-card"><h3>Week by week</h3><p class="rv-muted" style="margin:0 0 6px">How much of your daily list you did each week (last 8 weeks).</p>
     ${weeks.length ? weeks.map(w => `<div class="wk"><span>Week of ${fmtD(w.start)}</span><div class="hb-bar"><i style="width:${P(w.pct)}"></i></div><b>${P(w.pct)}</b></div>`).join('') : '<p class="rv-muted">Not enough ticked days yet.</p>'}</div>
