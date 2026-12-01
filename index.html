@@ -30,7 +30,7 @@
   --bg:#000000;--card:#0c0f1c;--ink:#ffffff;--mute:#8a90ad;--line:#161a2c;--ring:#2a3154;--gold:#7f93ff;--onGold:#050714;
   --done:#5fd08a;--rework:#f3b54a;--none:#ff7a6a;--remind:#9fb0ff;--soft:#141932;--sheet:#0c0f1c;--shade:rgba(0,0,0,.65)}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior-x:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow:hidden;display:flex;flex-direction:column}
 header{display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top) + 6px) max(10px,env(safe-area-inset-right)) 4px max(14px,env(safe-area-inset-left));background:var(--bg)}
 .brand{padding:0 6px 0 0;height:44px;display:flex;align-items:center;gap:7px;color:var(--ink);margin-right:auto;min-width:0}
@@ -557,6 +557,18 @@ main.addEventListener('touchend', () => {
   if (Math.abs(dx) > 70 || fast) go(dx < 0 ? 1 : -1);
   else { wrap.classList.add('slide'); wrap.style.transform = ''; wrap.style.opacity = ''; setTimeout(() => wrap.classList.remove('slide'), 190) }
 });
+
+/* Trackpad: two-finger swipe left/right changes day (one step per gesture) */
+let wx = 0, wLock = false, wTimer = 0;
+window.addEventListener('wheel', e => {
+  if (busy || document.documentElement.classList.contains('locked') || document.querySelector('.sheet.open')) return;
+  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+  e.preventDefault();
+  clearTimeout(wTimer); wTimer = setTimeout(() => { wx = 0; wLock = false }, 220);
+  if (wLock) return;
+  wx += e.deltaX;
+  if (Math.abs(wx) > 60) { wLock = true; go(wx > 0 ? 1 : -1); wx = 0 }
+}, { passive: false });
 
 /* Buttons and keys */
 $('prev').onclick = () => go(-1);
