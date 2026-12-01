@@ -1,5 +1,5 @@
 /* Shani offline: app shell + Firebase scripts cached; page updates in the background */
-const C = 'shani-v4';
+const C = 'shani-v5';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js',
@@ -11,6 +11,16 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const own = u.origin === location.origin, lib = u.hostname === 'www.gstatic.com' || u.hostname.endsWith('fonts.googleapis.com') || u.hostname.endsWith('fonts.gstatic.com');
   if (!own && !lib) return;
+  /* The page itself: always try the network first (3 s), so updates show on the next open */
+  if (e.request.mode === 'navigate' || (own && /(\/|index\.html)$/.test(u.pathname))) {
+    e.respondWith(caches.open(C).then(async c => {
+      const hit = await c.match('index.html');
+      const net = fetch(e.request).then(r => { if (r && r.ok) c.put('index.html', r.clone()); return r });
+      if (!hit) return net;
+      return Promise.race([net, new Promise(r => setTimeout(() => r(hit), 3000))]).catch(() => hit);
+    }));
+    return;
+  }
   e.respondWith(caches.open(C).then(async c => {
     const hit = await c.match(e.request, { ignoreSearch: own });
     const net = fetch(e.request).then(r => { if (r && (r.ok || r.type === 'opaque')) c.put(e.request, r.clone()); return r }).catch(() => hit);

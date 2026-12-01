@@ -1151,7 +1151,12 @@ function startSync(uid){
     });
   } catch (e) { setSync('off') }
 })();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const hadSw = !!navigator.serviceWorker.controller, t0 = Date.now(); let reloaded = false;
+  /* A new version took over right after opening: reload once so it shows now, not next time */
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadSw && !reloaded && Date.now() - t0 < 15000 && document.activeElement !== page) { reloaded = true; if (saveTimer) save(); location.reload() } });
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+}
 
 window.noteLocal = noteLocal;
 $('syncNow').onclick = () => fullSync(true);
