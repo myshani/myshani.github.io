@@ -902,7 +902,7 @@ function showNext(){
   $('alarmTxt').innerHTML = `${esc(r.task || 'Reminder')}<small>${esc(r.late ? 'Missed at ' : 'Now · ') + r.time}</small>`;
   $('alarm').hidden = false;
   try { navigator.vibrate && navigator.vibrate([200, 100, 200]) } catch(e) {}
-  try { if (window.Notification && Notification.permission === 'granted') new Notification('Shani', { body: (r.task || 'Reminder') + ' · ' + r.time }) } catch(e) {}
+  try { if (window.Notification && Notification.permission === 'granted' && S.get('shani:pushOn') !== '1') new Notification('Shani', { body: (r.task || 'Reminder') + ' · ' + r.time }) } catch(e) {}
 }
 $('alarmOk').onclick = () => { queue.shift(); showNext() };
 function checkReminders(){
