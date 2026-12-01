@@ -157,6 +157,13 @@ html.locked #loginSheet{display:flex!important}
 .rv-muted{color:var(--mute);font-size:13px;margin:6px 0 0}
 .rv-row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.rv-row span:last-child{white-space:nowrap;color:var(--mute);font-size:14px}
 .rv-tag{color:var(--none)!important;font-weight:600}
+.hm{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;margin:4px 0 2px}.hm i{aspect-ratio:1;border-radius:3px;background:var(--soft)}.hm i.y{background:var(--done)}.hm i.n{background:var(--none);opacity:.55}
+.hmc{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;gap:3px;margin:6px 0}.hmc i{aspect-ratio:1;border-radius:3px;background:var(--soft)}
+.hmc i.l1{background:var(--done);opacity:.3}.hmc i.l2{background:var(--done);opacity:.55}.hmc i.l3{background:var(--done);opacity:.8}.hmc i.l4{background:var(--done)}.hmc i.t{outline:2px solid var(--gold);outline-offset:-1px}
+.fire{color:var(--rework);font-weight:700}
+.rep-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--soft)}.rep-row span{flex:1}.rep-row small{color:var(--mute);white-space:nowrap}.rep-row button{width:36px;height:36px;padding:0;text-align:center;background:none;color:var(--none);font-size:18px}
+.rep-add{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.rep-add select,.rep-add input{font:inherit;font-size:15px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px;min-width:0}
+.rep-list{overflow:auto;max-height:40vh}
 .rv-hab{padding:6px 0}.rv-bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin:2px 0}.rv-bar i{display:block;height:100%;border-radius:3px}
 @media (prefers-reduced-motion:reduce){.slide{transition:none}}
 </style>
@@ -203,6 +210,8 @@ html.locked #loginSheet{display:flex!important}
   <button id="goToday">Go to today</button>
   <button id="openSearch">Search</button>
   <button id="openReview">Fortnightly review</button>
+  <button id="openRep">Repeats: birthdays, monthly items</button>
+  <button id="remBtn">Turn on reminders</button>
   <button id="editTpl">Edit Mon–Sat template</button>
   <button id="editSun">Edit Sunday template</button>
   <button id="resetDay" class="danger">Reset this page to template</button>
@@ -240,6 +249,14 @@ html.locked #loginSheet{display:flex!important}
   <h2>Today, I am…</h2>
   <div style="display:flex;align-items:center;gap:10px"><span style="font-size:20px;font-weight:600;white-space:nowrap">I am</span><input type="text" id="wordIn" autocomplete="off" autocapitalize="none" placeholder="desireless, happy, God…" aria-label="I am" style="flex:1;text-align:left;text-align-last:left;padding:0 14px"></div>
   <div class="row" style="margin-top:8px"><button id="wordCancel">Cancel</button><button id="wordSave" class="primary">Save</button></div>
+</div></div>
+<div class="sheet" id="repSheet"><div class="panel">
+  <h2>Repeats</h2>
+  <p class="hint">Added once, these appear by themselves in your personal section (the block above the daily list) on the right day.</p>
+  <div class="rep-list" id="repList"></div>
+  <input id="repText" placeholder="e.g. Amit's birthday" autocomplete="off" style="font:inherit;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;margin-top:6px">
+  <div class="rep-add"><select id="repKind" aria-label="How often"><option value="y">Every year</option><option value="m">Every month</option><option value="w">Every week</option></select><select id="repA" aria-label="Day"></select><select id="repB" aria-label="Month"></select></div>
+  <div class="row" style="margin-top:6px"><button id="repClose">Close</button><button id="repAdd" class="primary">Add</button></div>
 </div></div>
 <div class="sheet" id="reviewSheet"><div class="panel rv-panel">
   <div class="rv-top"><h2>Fortnightly review</h2><button id="rvClose" aria-label="Close review">✕</button></div>
@@ -445,6 +462,69 @@ function sortTasks(){
   return moved;
 }
 function resort(){ if (sortTasks()) { classify(); save(); if (typeof snap === 'function') snap() } }
+/* ===== Repeats: yearly (birthdays, anniversaries), monthly, weekly lines that drop into the personal block ===== */
+const WD = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const SEED_REP = [{ id: 'sip5', t: 'SIPs, credit card bills, reconciliations', k: 'm', d: 5 }];
+function reps(){ try { const v = S.get('shani:rep'); return v ? JSON.parse(v) : SEED_REP } catch (e) { return [] } }
+function repDue(r, d){
+  if (r.k === 'y') return d.getMonth() === r.mo && d.getDate() === r.d;
+  if (r.k === 'm') { const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return d.getDate() === Math.min(r.d, last) }
+  if (r.k === 'w') return d.getDay() === r.wd;
+  return false;
+}
+const repWhen = r => r.k === 'y' ? `${r.d} ${MON[r.mo]} · yearly` : r.k === 'm' ? `${r.d}${ord(r.d)} · monthly` : `${WD[r.wd].slice(0,3)} · weekly`;
+function applyReps(){
+  if (key(cur) < key(today())) return false;            /* never change past days */
+  const due = reps().filter(r => repDue(r, cur)); if (!due.length) return false;
+  const dk = key(cur); let done = {}; try { done = JSON.parse(S.get('shani:repa') || '{}') } catch (e) {}
+  const have = done[dk] || [];
+  const todo = due.filter(r => !have.includes(r.id)); if (!todo.length) return false;
+  const els = [...page.children]; const groups = []; let g = [];
+  els.forEach((el, i) => { const t = el.textContent.trim(); if (i === 0 && HEAD.test(t)) return; if (isRuleT(t)) { groups.push(g); g = []; return } g.push(el) });
+  if (g.length) groups.push(g);
+  const has = gr => gr.some(el => el.textContent.trim() && !isSecT(el.textContent.trim()));
+  const dmI = groups.map(has).lastIndexOf(true);
+  const gr = dmI >= 1 ? groups[dmI - 1] : null; if (!gr) return false;
+  const pageText = els.map(el => stripMark(el.textContent.trim()).toLowerCase());
+  let added = false;
+  for (const r of todo) {
+    have.push(r.id);
+    if (pageText.includes(r.t.trim().toLowerCase())) continue;
+    const blank = gr.find(el => !el.textContent.trim());
+    if (blank) { blank.textContent = r.t; gr.splice(gr.indexOf(blank), 1) }
+    else { const d = document.createElement('div'); d.textContent = r.t; const last = gr.length ? gr[gr.length - 1] : null; if (last) last.after(d); else continue }
+    added = true;
+  }
+  done[dk] = have;
+  const cut = key(addDays(today(), -45)); for (const k of Object.keys(done)) if (k < cut) delete done[k];
+  S.set('shani:repa', JSON.stringify(done));
+  return added;
+}
+function drawRep(){
+  const list = reps();
+  $('repList').innerHTML = list.length ? list.map(r => `<div class="rep-row"><span>${esc(r.t)}</span><small>${repWhen(r)}</small><button data-id="${esc(r.id)}" aria-label="Delete">✕</button></div>`).join('') : '<p class="hint">Nothing yet.</p>';
+}
+function repFields(){
+  const k = $('repKind').value;
+  const days = n => Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+  if (k === 'y') { $('repA').innerHTML = days(31); $('repB').innerHTML = MONTHS.map((m, i) => `<option value="${i}">${m}</option>`).join(''); $('repB').hidden = false; $('repA').hidden = false }
+  else if (k === 'm') { $('repA').innerHTML = days(31); $('repB').hidden = true; $('repA').hidden = false }
+  else { $('repA').innerHTML = WD.map((w, i) => `<option value="${i}">${w}</option>`).join(''); $('repB').hidden = true }
+}
+$('repKind').onchange = repFields;
+$('openRep').onclick = () => { menu.classList.remove('open'); repFields(); drawRep(); $('repSheet').classList.add('open') };
+$('repClose').onclick = () => $('repSheet').classList.remove('open');
+$('repSheet').onclick = e => { if (e.target === $('repSheet')) $('repClose').onclick() };
+$('repList').onclick = e => { const b = e.target.closest('button[data-id]'); if (!b) return; S.set('shani:rep', JSON.stringify(reps().filter(r => r.id !== b.dataset.id))); drawRep() };
+$('repAdd').onclick = () => {
+  const t = $('repText').value.trim(); if (!t) { toast('Type what should appear, e.g. Amit’s birthday'); return }
+  const k = $('repKind').value, a = +$('repA').value;
+  const r = { id: Date.now().toString(36), t, k };
+  if (k === 'y') { r.d = a; r.mo = +$('repB').value } else if (k === 'm') r.d = a; else r.wd = a;
+  S.set('shani:rep', JSON.stringify([...reps(), r])); $('repText').value = ''; drawRep();
+  if (repDue(r, cur) && applyReps()) { classify(); sortTasks(); classify(); save() }
+  toast('Added: ' + repWhen(r));
+};
 function render(text){
   page.innerHTML = text.split('\n').map(l => `<div>${l ? esc(l) : '<br>'}</div>`).join('');
   classify();
@@ -469,7 +549,8 @@ function load(){
   let saved = S.get('shani:d:' + key(cur));
   if (saved !== null) { const w = withFast(saved, cur); if (w !== saved) { S.set('shani:d:' + key(cur), w); saved = w } }
   render(saved ?? fill(cur));
-  if (saved !== null && sortTasks()) { classify(); save() }
+  if (applyReps()) { classify(); sortTasks(); classify(); save() }
+  else if (saved !== null && sortTasks()) { classify(); save() }
   label();
   scroller.scrollTop = 0;
   btns();
@@ -615,7 +696,7 @@ document.addEventListener('keydown', e => {
 
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800) }
 const menu = $('menu'), tplSheet = $('tplSheet');
-$('menuBtn').onclick = () => { if (saveTimer) save(); $('resetDay').textContent = 'Reset this page to template'; menu.classList.add('open') };
+$('menuBtn').onclick = () => { remLabel(); if (saveTimer) save(); $('resetDay').textContent = 'Reset this page to template'; menu.classList.add('open') };
 $('closeMenu').onclick = () => menu.classList.remove('open');
 menu.onclick = e => { if (e.target === menu) menu.classList.remove('open') };
 tplSheet.onclick = e => { if (e.target === tplSheet) tplSheet.classList.remove('open') };
@@ -881,7 +962,9 @@ if (!S.get('shani:v')) {
 const ANCHOR = new Date(2026, 11, 6);
 const dayDiff = (a, b) => Math.round((a - b) / 864e5);
 const fmtD = d => `${d.getDate()} ${MON[d.getMonth()]}`;
-function parseDay(text){
+const _pd = new Map();
+function parseDay(text){ let v = _pd.get(text); if (!v) { if (_pd.size > 3000) _pd.clear(); v = parseDay0(text); _pd.set(text, v) } return v }
+function parseDay0(text){
   const lines = text.split('\n'); let head = null;
   if (lines.length && HEAD.test(lines[0].trim())) head = lines.shift().trim().match(HEAD);
   const secs = []; let g = [];
@@ -935,6 +1018,42 @@ function analyze(end){
     .sort((a, b) => b.slips - a.slips || b.age - a.age).slice(0, 5);
   return { end, start: addDays(end, -13), days, written, scores, avg, habits, avoided, tDone, tRe, tNo, dispatchDays, iams: [...new Set(written.map(x => x.p.iam).filter(Boolean).map(w => w.length > 32 ? w.slice(0, 30) + '…' : w))] };
 }
+/* Habit streaks across all history + heat maps */
+const nameOf = l => stripMark(l).replace(/^\d+[.)]\s*/, '');
+function dmState(d, name){
+  const t = S.get('shani:d:' + key(d)); if (t === null) return 'none';
+  const p = parseDay(t); if (!p.dm.some(l => markOf(l))) return 'untracked';
+  const l = p.dm.find(x => nameOf(x) === name); if (!l) return 'skip';
+  return markOf(l) === '₹' ? 'y' : 'n';
+}
+function streaks(name, end){
+  const tk = key(today());
+  let cur = 0;
+  for (let i = 0, d = end; i < 1500; i++, d = addDays(d, -1)) {
+    const st = dmState(d, name);
+    if (st === 'y') cur++;
+    else if (st === 'skip' || (key(d) === tk && st !== 'untracked')) continue;
+    else break;
+  }
+  const first = earliestDay(); let best = 0, run = 0;
+  if (first) for (let d = first; key(d) <= key(end); d = addDays(d, 1)) {
+    const st = dmState(d, name);
+    if (st === 'y') { run++; best = Math.max(best, run) } else if (st !== 'skip' && key(d) !== tk) run = 0;
+  }
+  return { cur, best: Math.max(best, cur) };
+}
+function dayLevel(d){
+  const t = S.get('shani:d:' + key(d)); if (t === null) return 0;
+  const p = parseDay(t); if (!p.dm.length || !p.dm.some(l => markOf(l))) return 0;
+  const f = p.dm.filter(l => markOf(l) === '₹').length / p.dm.length;
+  return f >= .9 ? 4 : f >= .65 ? 3 : f >= .4 ? 2 : f > 0 ? 1 : 0;
+}
+function heatCal(end){
+  const start = addDays(end, -(12 * 7) + 1), tk = key(today());
+  const lead = (start.getDay() + 6) % 7; let h = '<i style="visibility:hidden"></i>'.repeat(lead);
+  for (let d = start; key(d) <= key(end); d = addDays(d, 1)) h += `<i class="l${dayLevel(d)}${key(d) === tk ? ' t' : ''}" title="${fmtD(d)}"></i>`;
+  return h;
+}
 function reviewHTML(r, prev){
   const pct = v => Math.round(v * 100) + '%';
   const focus = [];
@@ -954,7 +1073,8 @@ function reviewHTML(r, prev){
     ${r.iams.length ? `<p class="rv-muted">I am: ${r.iams.map(esc).join(', ')}</p>` : ''}</div>
   <div class="rv-card"><h3>Immediate attention</h3>${r.avoided.length ? r.avoided.map(t => `<div class="rv-row"><span>${esc(t.name)}</span><span class="rv-tag">${t.age}d · ${t.slips}×</span></div>`).join('') : '<p class="rv-muted">Nothing avoided. Every marked task was closed.</p>'}
     <p class="rv-muted">Tasks: ${r.tDone} done ₹ · ${r.tRe} re-work # · ${r.tNo} not started X · Dispatches/Bookings filled ${r.dispatchDays} days</p></div>
-  <div class="rv-card"><h3>Daily mandatory working</h3>${r.habits.length ? r.habits.map(h => `<div class="rv-hab"><div class="rv-row"><span>${esc(h.name)}</span><span>${h.done}/${h.n} · ${pct(h.pct)}</span></div><div class="rv-bar"><i style="width:${pct(h.pct)};background:${h.pct >= .8 ? 'var(--done)' : h.pct >= .5 ? 'var(--rework)' : 'var(--none)'}"></i></div><div class="rv-muted">Streak ${h.cur} · best ${h.best}</div></div>`).join('') : '<p class="rv-muted">No daily mandatory entries in this period yet.</p>'}</div>`;
+  <div class="rv-card"><h3>Daily mandatory working</h3>${r.habits.length ? r.habits.map(h => { const sk = streaks(h.name, r.end); const strip = r.days.map(x => { const st = dmState(x.d, h.name); return `<i class="${st === 'y' ? 'y' : st === 'n' ? 'n' : ''}" title="${fmtD(x.d)}"></i>` }).join(''); return `<div class="rv-hab"><div class="rv-row"><span>${esc(h.name)}</span><span>${h.done}/${h.n} · ${pct(h.pct)}</span></div><div class="hm">${strip}</div><div class="rv-muted">${sk.cur ? `<span class="fire">🔥 ${sk.cur}-day streak</span>` : 'No streak right now'} · best ever ${sk.best} days</div></div>` }).join('') : '<p class="rv-muted">No daily mandatory entries in this period yet.</p>'}<p class="rv-muted">Each square is one day of this fortnight: green done, red missed.</p></div>
+  <div class="rv-card"><h3>Heat map: last 12 weeks</h3><div class="hmc">${heatCal(r.end)}</div><p class="rv-muted">One square per day (columns are weeks, Monday on top). Darker green = more of your daily mandatory list done.</p></div>`;
 }
 function earliestDay(){
   let min = null; for (const k of S.keys()) if (k.startsWith('shani:d:')) { const v = k.slice(8); if (!min || v < min) min = v }
@@ -1050,7 +1170,7 @@ async function seedDiaro(){
 }
 
 /* ===== Sync across devices (phone, laptop): private per-user store, local copy stays for instant opening ===== */
-const LOCAL_ONLY = k => k === 'shani:v' || k === 'shani:u' || k === 'shani:lastFull' || k === 'shani:later' || k === 'shani:uid' || k.startsWith('shani:rev:');
+const LOCAL_ONLY = k => k === 'shani:v' || k === 'shani:u' || k === 'shani:lastFull' || k === 'shani:later' || k === 'shani:uid' || k === 'shani:dev' || k === 'shani:pushPub' || k === 'shani:pushOn' || k.startsWith('shani:rev:');
 let stamps = {}; try { stamps = JSON.parse(S.get('shani:u') || '{}') } catch(e) {}
 const saveStamps = () => S.raw('shani:u', JSON.stringify(stamps));
 let syncDb = null, syncCol = null, syncReady = false;
@@ -1127,6 +1247,41 @@ $('lgNew').onclick = () => lgDo(true);
 $('lgPass').addEventListener('keydown', e => { if (e.key === 'Enter') lgDo(false) });
 $('lgForgot').onclick = async () => { const em = $('lgEmail').value.trim(); if (!em) { toast('Type your email first'); return } try { await fbAuth.sendPasswordResetEmail(em); toast('Reset link sent to ' + em) } catch (e) { toast(fbErr(e)) } };
 $('acctBtn').onclick = async () => { if (fbAuth) await fbAuth.signOut() };
+/* ===== Reminders: "@ 3:00 PM" lines arrive as notifications even when Shani is closed (sent by a small GitHub job) ===== */
+const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function devId(){ let d = S.get('shani:dev'); if (!d) { d = Math.random().toString(36).slice(2, 10); S.raw('shani:dev', d) } return d }
+const b64u = x => { const b = atob((x + '='.repeat((4 - x.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)) };
+function pushRefs(){ const u = fbAuth && fbAuth.currentUser; if (!u) return null; const c = firebase.firestore().collection('users').doc(u.uid).collection('push'); return { cfg: c.doc('cfg'), subs: c.doc('subs') } }
+async function remOn(ask){
+  try {
+    if (!PUSH_OK) { if (ask) toast(isIOS && !standalone ? 'On iPhone: add Shani to the Home Screen first, then turn reminders on from there' : 'This browser can’t show reminders'); return false }
+    const r = pushRefs(); if (!r) { if (ask) toast('Sign in first'); return false }
+    if (Notification.permission !== 'granted') {
+      if (!ask) return false;
+      const p = await Notification.requestPermission();
+      if (p !== 'granted') { toast('Notifications are blocked for Shani. Allow them in Settings'); return false }
+    }
+    const cfg = (await r.cfg.get()).data();
+    if (!cfg || !cfg.pub) { if (ask) toast('Reminders are still being set up. Try again in 15 minutes'); return false }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && S.get('shani:pushPub') && S.get('shani:pushPub') !== cfg.pub) { await sub.unsubscribe(); sub = null }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(cfg.pub) });
+    S.raw('shani:pushPub', cfg.pub); S.raw('shani:pushOn', '1');
+    await r.subs.set({ devices: { [devId()]: { sub: JSON.stringify(sub), ua: navigator.userAgent.slice(0, 140), at: Date.now() } } }, { merge: true });
+    remLabel(); return true;
+  } catch (e) { if (ask) toast('Couldn’t turn on reminders: ' + ((e && e.message) || 'try again')); return false }
+}
+async function remOff(){
+  try {
+    const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe();
+    const r = pushRefs(); if (r) await r.subs.set({ devices: { [devId()]: firebase.firestore.FieldValue.delete() } }, { merge: true });
+  } catch (e) {}
+  S.del('shani:pushOn'); remLabel(); toast('Reminders off on this device');
+}
+function remLabel(){ $('remBtn').textContent = S.get('shani:pushOn') === '1' && PUSH_OK && Notification.permission === 'granted' ? 'Reminders on this device: On ✓ (tap to turn off)' : 'Turn on reminders (works with Shani closed)' }
+$('remBtn').onclick = async () => { if (S.get('shani:pushOn') === '1' && PUSH_OK && Notification.permission === 'granted') return remOff(); if (await remOn(true)) toast('Reminders on: "@ 3:00 PM" lines will notify you') };
 function startSync(uid){
   const col = firebase.firestore().collection('users').doc(uid).collection('shani');
   syncCol = {
@@ -1154,7 +1309,7 @@ function startSync(uid){
     fbAuth.onAuthStateChanged(u => {
       setAcct(u);
       if (unsub) { unsub(); unsub = null } syncCol = null; syncReady = false;
-      if (u) { const prev = S.get('shani:uid'); if (prev && prev !== u.uid) wipeLocal(); S.raw('shani:uid', u.uid); unlock(); load(); startSync(u.uid) }
+      if (u) { const prev = S.get('shani:uid'); if (prev && prev !== u.uid) wipeLocal(); S.raw('shani:uid', u.uid); unlock(); load(); startSync(u.uid); remLabel(); if (S.get('shani:pushOn') === '1') setTimeout(() => remOn(false), 3000) }
       else { setSync('off'); if (S.get('shani:uid')) wipeLocal(); lock(); load() }
     });
   } catch (e) { setSync('off') }
