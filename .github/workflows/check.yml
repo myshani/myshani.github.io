@@ -1,0 +1,12 @@
+name: check sdk
+on:
+  push:
+    paths: ['.github/workflows/check.yml']
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -o a.js https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js
+          wc -c a.js; echo "compat TOTP:"; grep -o "TotpMultiFactorGenerator[^,;]\{0,60\}" a.js | head -5
+          grep -o "assertionForSignIn\|generateSecret\|resolveSignIn\|multiFactor" a.js | sort | uniq -c
