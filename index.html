@@ -1672,16 +1672,25 @@ function runSearch(){
   const terms = sq.value.toLowerCase().split(/\s+/).filter(Boolean);
   const from = sFrom.value || '0000-00-00', to = sTo.value || '9999-99-99';
   if (!terms.length) { sRes.innerHTML = '<p class="hint">Type a word, for example beard, Polycab or gym. Use the dates to narrow it down.</p>'; return }
-  const keys = S.keys().filter(k => k.startsWith('shani:d:')).map(k => k.slice(8)).filter(d => d >= from && d <= to).sort().reverse();
+  const saved = new Set(S.keys().filter(k => k.startsWith('shani:d:')).map(k => k.slice(8)));
+  /* Upcoming days that aren't written yet still have fast days and repeats (birthdays, monthly items) */
+  const virt = {};
+  const addV = (d, line) => { if (saved.has(d) || d < from || d > to) return; (virt[d] = virt[d] || []).push(line) };
+  const foodLine = (tpl().split('\n').find(l => FOOD.test(l.trim())) || '2 PM - Midnight (Food)').trim();
+  for (const [d, f] of Object.entries(FASTS)) addV(d, foodLine + ' · ' + f);
+  const rl = reps(), t0 = today(), endR = to < '9999' ? (() => { const [a, b, c] = to.split('-').map(Number); return new Date(a, b - 1, c) })() : addDays(t0, 365);
+  if (rl.length) for (let d = t0; key(d) <= key(endR) && dayDiff(d, t0) <= 1100; d = addDays(d, 1)) for (const r of rl) if (repDue(r, d)) addV(key(d), r.t);
+  const keys = [...new Set([...saved].filter(d => d >= from && d <= to).concat(Object.keys(virt)))].sort().reverse();
   let html = '', days = 0, hits = 0;
   const re = new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
   for (const d of keys) {
-    const lines = (S.get('shani:d:' + d) || '').split('\n').filter(l => { const L = l.toLowerCase(); return terms.every(t => L.includes(t)) });
+    const isV = !saved.has(d);
+    const lines = (isV ? virt[d].join('\n') : (S.get('shani:d:' + d) || '')).split('\n').filter(l => { const L = l.toLowerCase(); return terms.every(t => L.includes(t)) });
     if (!lines.length) continue;
     days++; hits += lines.length;
     if (hits > 600) break;
     const [y, m, dd] = d.split('-').map(Number), dt = new Date(y, m - 1, dd);
-    html += `<button class="sday" data-d="${d}"><span class="sdate">${DAY[dt.getDay()].slice(0, 3)}, ${dd} ${MON[m - 1]} ${y}</span>${lines.slice(0, 8).map(l => `<span class="sline">${esc(l.trim()).replace(re, '<mark>$1</mark>')}</span>`).join('')}${lines.length > 8 ? `<span class="sline more">+${lines.length - 8} more</span>` : ''}</button>`;
+    html += `<button class="sday" data-d="${d}"><span class="sdate">${DAY[dt.getDay()].slice(0, 3)}, ${dd} ${MON[m - 1]} ${y}${isV ? ' · upcoming' : ''}</span>${lines.slice(0, 8).map(l => `<span class="sline">${esc(l.trim()).replace(re, '<mark>$1</mark>')}</span>`).join('')}${lines.length > 8 ? `<span class="sline more">+${lines.length - 8} more</span>` : ''}</button>`;
   }
   sRes.innerHTML = days ? `<p class="hint">${hits} match${hits === 1 ? '' : 'es'} on ${days} day${days === 1 ? '' : 's'}</p>` + html : '<p class="hint">Nothing found in this period.</p>';
 }
