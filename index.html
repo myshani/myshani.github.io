@@ -69,6 +69,7 @@ main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
 .page.dragging>div{transition:transform .16s cubic-bezier(.2,.8,.2,1)}
 .page>div.lift{transition:none!important;z-index:5;border-radius:10px;box-shadow:0 10px 28px var(--shade),0 0 0 2px var(--gold);background:var(--sheet)}
 .grip{position:absolute;width:18px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px;letter-spacing:-3px;cursor:grab;opacity:.55;z-index:4;user-select:none;touch-action:none}
+.lnx{position:absolute;z-index:4;width:36px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:var(--soft);color:var(--ink);font-size:17px;font-weight:700;opacity:.85;-webkit-user-select:none;user-select:none}.lnx[hidden]{display:none}
 .linemenu{position:absolute;z-index:6;display:flex;gap:6px;padding:6px;background:var(--sheet);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px var(--shade)}.linemenu[hidden]{display:none}
 .linemenu button{height:42px;padding:0 14px;border-radius:10px;background:var(--soft);font-weight:600;font-size:15px;white-space:nowrap}.linemenu .del{color:var(--ink)}
 .grip:hover{opacity:1;color:var(--gold)}.grip[hidden]{display:none}
@@ -799,6 +800,25 @@ function updateBar(){
   bar.hidden = false;
 }
 document.addEventListener('selectionchange', updateBar);
+/* ✕ at the right end of the line you're in: one tap deletes the whole line (↶ brings it back) */
+const lnx = document.createElement('button'); lnx.className = 'lnx'; lnx.type = 'button'; lnx.textContent = '\u2715'; lnx.setAttribute('aria-label', 'Delete this line'); lnx.hidden = true; wrap.appendChild(lnx);
+let lnxEl = null;
+function updateLnx(){
+  const ln = caretLine();
+  if (!ln || busy || drag || !movable(ln) || !ln.textContent.trim() || document.activeElement !== page) { lnx.hidden = true; lnxEl = null; return }
+  lnxEl = ln; const r = ln.getBoundingClientRect(), w = wrap.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(ln);
+  const tr = rg.getClientRects()[0] || r; lnx.style.top = (tr.top - w.top + (tr.height - 30) / 2) + 'px'; lnx.style.left = (r.right - w.left - 46) + 'px'; lnx.hidden = false;
+}
+document.addEventListener('selectionchange', updateLnx);
+page.addEventListener('input', updateLnx); page.addEventListener('blur', () => setTimeout(updateLnx, 150));
+lnx.addEventListener('pointerdown', e => e.preventDefault());
+lnx.addEventListener('mousedown', e => e.preventDefault());
+lnx.addEventListener('click', () => {
+  const el = lnxEl; if (!el) return; if (saveTimer) save();
+  const prev = el.previousElementSibling; el.remove();
+  if (prev && prev.parentNode === page) { const rg = document.createRange(); rg.selectNodeContents(prev); rg.collapse(false); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(rg) }
+  classify(); save(); snap(); updateLnx(); toast('Line deleted. Tap \u21B6 to undo');
+});
 page.addEventListener('input', updateBar);
 function moveTo(target){
   const ln = barLine || pickLine; pickLine = null;
