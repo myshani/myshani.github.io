@@ -64,7 +64,12 @@ main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
 .score i{width:14px;height:14px;border-radius:50%;border:2px solid var(--gold)}
 .score i.on{background:var(--gold)}
 .page{padding:8px max(16px,env(safe-area-inset-left)) calc(40vh + env(safe-area-inset-bottom));outline:none;white-space:pre-wrap;overflow-wrap:anywhere;caret-color:var(--gold)}
-.page>div{position:relative;background:var(--card);padding:0 14px}
+.page>div{position:relative;background:var(--card);padding:0 14px;-webkit-touch-callout:none}
+.page.dragging{-webkit-user-select:none;user-select:none;caret-color:transparent}
+.page.dragging>div{transition:transform .16s cubic-bezier(.2,.8,.2,1)}
+.page>div.lift{transition:none!important;z-index:5;border-radius:10px;box-shadow:0 10px 28px var(--shade),0 0 0 2px var(--gold);background:var(--sheet)}
+.grip{position:absolute;width:18px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px;letter-spacing:-3px;cursor:grab;opacity:.55;z-index:4;user-select:none;touch-action:none}
+.grip:hover{opacity:1;color:var(--gold)}.grip[hidden]{display:none}
 .page>.hd{display:none}
 .page>.ct{border-radius:16px 16px 0 0;padding-top:10px}
 .page>.cb{border-radius:0 0 16px 16px;padding-bottom:10px}
@@ -822,6 +827,86 @@ function moveTo(target){
 bar.addEventListener('pointerdown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault() });
 bar.querySelectorAll('[data-n]').forEach(b => b.addEventListener('click', () => moveTo(addDays(cur, +b.dataset.n))));
 let pickLine = null;
+
+/* ===== Reorder lines: long-press a line and drag (phone), drag the ⋮⋮ handle (Mac), or Option/Alt + ↑/↓ ===== */
+const movable = el => !!el && el.nodeType === 1 && el.parentNode === page && !isRuleT(el.textContent.trim()) && !(el === page.firstElementChild && HEAD.test(el.textContent.trim()));
+const lineOf = n => { while (n && n.parentNode !== page) n = n.parentNode; return n };
+let drag = null, lpT = 0, lpEl = null, lpX = 0, lpY = 0;
+function dragStart(el, y){
+  if (!movable(el) || busy || drag) return;
+  if (saveTimer) save();
+  page.contentEditable = 'false'; page.classList.add('dragging'); bar.hidden = true;
+  const kids = [...page.children], from = kids.indexOf(el), st = scroller.scrollTop;
+  const pos = kids.map(k => { const r = k.getBoundingClientRect(); return { top: r.top + st, h: r.height } });
+  drag = { el, kids, from, to: from, y0: y, y, st0: st, pos, h: pos[from].h, raf: 0, minI: HEAD.test((kids[0] || {}).textContent ? kids[0].textContent.trim() : '') ? 1 : 0 };
+  el.classList.add('lift');
+  if (navigator.vibrate) try { navigator.vibrate(12) } catch (e) {}
+  dragLoop();
+}
+function dragLoop(){
+  const d = drag; if (!d) return;
+  const sr = scroller.getBoundingClientRect(), rel = d.y - sr.top, vh = sr.height;
+  let sp = 0; if (rel < 70) sp = -Math.ceil((70 - rel) / 5); else if (rel > vh - 70) sp = Math.ceil((rel - vh + 70) / 5);
+  if (sp) scroller.scrollTop += sp;
+  const dy = d.y - d.y0 + (scroller.scrollTop - d.st0);
+  d.el.style.transform = `translateY(${dy}px)`;
+  const c = d.pos[d.from].top + d.h / 2 + dy; let to = d.from;
+  for (let i = 0; i < d.kids.length; i++) { if (i === d.from) continue; const p = d.pos[i], mid = p.top + p.h / 2; if (i < d.from && c < mid) to = Math.min(to, i); if (i > d.from && c > mid) to = Math.max(to, i) }
+  d.to = Math.max(d.minI, to);
+  d.kids.forEach((k, i) => { if (i === d.from) return; const off = d.from < d.to && i > d.from && i <= d.to ? -d.h : d.from > d.to && i >= d.to && i < d.from ? d.h : 0; k.style.transform = off ? `translateY(${off}px)` : '' });
+  d.raf = requestAnimationFrame(dragLoop);
+}
+function dragEnd(){
+  const d = drag; if (!d) return; drag = null; cancelAnimationFrame(d.raf);
+  page.classList.remove('dragging'); d.kids.forEach(k => k.style.transform = ''); d.el.classList.remove('lift');
+  if (d.to !== d.from) page.insertBefore(d.el, d.to > d.from ? d.kids[d.to].nextSibling : d.kids[d.to]);
+  page.contentEditable = 'true';
+  if (d.to !== d.from) { classify(); save(); snap(); if (sortTasks()) { classify(); save() } }
+}
+/* Phone: hold a line ~0.4 s, then drag */
+page.addEventListener('touchstart', e => {
+  if (e.touches.length !== 1 || busy) return;
+  const n = lineOf(e.target); if (!movable(n)) return;
+  lpEl = n; lpX = e.touches[0].clientX; lpY = e.touches[0].clientY;
+  clearTimeout(lpT); lpT = setTimeout(() => { lpT = 0; mode = 'x'; dragStart(lpEl, lpY) }, 420);
+}, { passive: true });
+page.addEventListener('touchmove', e => {
+  if (drag) { e.preventDefault(); drag.y = e.touches[0].clientY; return }
+  if (lpT && (Math.abs(e.touches[0].clientX - lpX) > 8 || Math.abs(e.touches[0].clientY - lpY) > 8)) { clearTimeout(lpT); lpT = 0 }
+}, { passive: false });
+const lpEnd = e => { clearTimeout(lpT); lpT = 0; if (drag) { if (e && e.cancelable) e.preventDefault(); dragEnd() } };
+page.addEventListener('touchend', lpEnd); page.addEventListener('touchcancel', lpEnd);
+page.addEventListener('contextmenu', e => { if (drag) e.preventDefault() });
+/* Mac: a ⋮⋮ handle appears at the left of the line under the pointer */
+if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const grip = document.createElement('div'); grip.className = 'grip'; grip.textContent = '⋮⋮'; grip.hidden = true; grip.title = 'Drag to move this line'; wrap.appendChild(grip);
+  let gEl = null;
+  page.addEventListener('mousemove', e => {
+    if (drag) return; const n = lineOf(e.target); if (!movable(n) || !n.textContent.trim()) { grip.hidden = true; return }
+    gEl = n; const r = n.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+    grip.style.top = (r.top - w.top) + 'px'; grip.style.height = r.height + 'px'; grip.style.left = Math.max(0, r.left - w.left - 18) + 'px'; grip.hidden = false;
+  });
+  page.addEventListener('mouseleave', e => { if (!drag && e.relatedTarget !== grip) grip.hidden = true });
+  grip.addEventListener('pointerdown', e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); dragStart(gEl, e.clientY) });
+  grip.addEventListener('pointermove', e => { if (drag) drag.y = e.clientY });
+  const gUp = () => { dragEnd(); grip.hidden = true };
+  grip.addEventListener('pointerup', gUp); grip.addEventListener('pointercancel', gUp);
+}
+/* Keyboard: Option/Alt + ↑/↓ moves the line you are typing in */
+page.addEventListener('keydown', e => {
+  if (!e.altKey || e.metaKey || e.ctrlKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  const ln = caretLine(); if (!movable(ln)) return;
+  e.preventDefault();
+  const up = e.key === 'ArrowUp', sib = up ? ln.previousElementSibling : ln.nextElementSibling; if (!sib) return;
+  if (up && sib === page.firstElementChild && HEAD.test(sib.textContent.trim())) return;
+  const sel = getSelection(); let off = 0;
+  if (sel.rangeCount) { const rr = document.createRange(); rr.selectNodeContents(ln); rr.setEnd(sel.anchorNode, sel.anchorOffset); off = rr.toString().length }
+  page.insertBefore(ln, up ? sib : sib.nextSibling);
+  { const tw = document.createTreeWalker(ln, NodeFilter.SHOW_TEXT); let n, left = off, rg = document.createRange(); rg.setStart(ln, 0);
+    while ((n = tw.nextNode())) { if (left <= n.length) { rg.setStart(n, left); break } left -= n.length }
+    rg.collapse(true); page.focus(); sel.removeAllRanges(); sel.addRange(rg) }
+  classify(); save(); snap(); updateBar();
+});
 /* Words relative to today, so they are always true */
 function relWord(d){
   const n = dayDiff(d, today());
