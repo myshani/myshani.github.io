@@ -69,7 +69,8 @@ main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
 .page.dragging>div{transition:transform .16s cubic-bezier(.2,.8,.2,1)}
 .page>div.lift{transition:none!important;z-index:5;border-radius:10px;box-shadow:0 10px 28px var(--shade),0 0 0 2px var(--gold);background:var(--sheet)}
 .grip{position:absolute;width:18px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px;letter-spacing:-3px;cursor:grab;opacity:.55;z-index:4;user-select:none;touch-action:none}
-.lnx{position:absolute;z-index:4;width:36px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:var(--soft);color:var(--ink);font-size:17px;font-weight:700;opacity:.85;-webkit-user-select:none;user-select:none}.lnx[hidden]{display:none}
+.lnm{touch-action:none;cursor:grab;font-size:19px}
+.lnx{position:absolute;z-index:4;width:36px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:var(--soft);color:var(--ink);font-size:17px;font-weight:700;box-shadow:0 0 0 4px var(--card);-webkit-user-select:none;user-select:none}.lnx[hidden]{display:none}
 .linemenu{position:absolute;z-index:6;display:flex;gap:6px;padding:6px;background:var(--sheet);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px var(--shade)}.linemenu[hidden]{display:none}
 .linemenu button{height:42px;padding:0 14px;border-radius:10px;background:var(--soft);font-weight:600;font-size:15px;white-space:nowrap}.linemenu .del{color:var(--ink)}
 .grip:hover{opacity:1;color:var(--gold)}.grip[hidden]{display:none}
@@ -803,11 +804,19 @@ document.addEventListener('selectionchange', updateBar);
 /* ✕ at the right end of the line you're in: one tap deletes the whole line (↶ brings it back) */
 const lnx = document.createElement('button'); lnx.className = 'lnx'; lnx.type = 'button'; lnx.textContent = '\u2715'; lnx.setAttribute('aria-label', 'Delete this line'); lnx.hidden = true; wrap.appendChild(lnx);
 let lnxEl = null;
+/* ↕ handle next to the ✕: press and drag it to move the line (holding on text stays normal iPhone text selection) */
+const lnm = document.createElement('button'); lnm.className = 'lnx lnm'; lnm.type = 'button'; lnm.textContent = '\u2195'; lnm.setAttribute('aria-label', 'Drag to move this line'); lnm.hidden = true; wrap.appendChild(lnm);
+lnm.addEventListener('pointerdown', e => { e.preventDefault(); if (!lnxEl) return; try { lnm.setPointerCapture(e.pointerId) } catch (x) {} lnx.hidden = true; dragStart(lnxEl, e.clientY) });
+lnm.addEventListener('pointermove', e => { if (drag) { drag.y = e.clientY; const r = drag.el.getBoundingClientRect(), w = wrap.getBoundingClientRect(); lnm.style.top = (r.top - w.top + 2) + 'px' } });
+const lnmUp = () => { if (drag) { dragEnd(); lnm.hidden = lnx.hidden = true; lnxEl = null } };
+lnm.addEventListener('pointerup', lnmUp); lnm.addEventListener('pointercancel', lnmUp);
 function updateLnx(){
   const ln = caretLine();
-  if (!ln || busy || drag || !movable(ln) || !ln.textContent.trim() || document.activeElement !== page) { lnx.hidden = true; lnxEl = null; return }
+  if (drag) return;
+  if (!ln || busy || !movable(ln) || !ln.textContent.trim() || document.activeElement !== page) { lnx.hidden = lnm.hidden = true; lnxEl = null; return }
   lnxEl = ln; const r = ln.getBoundingClientRect(), w = wrap.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(ln);
   const tr = rg.getClientRects()[0] || r; lnx.style.top = (tr.top - w.top + (tr.height - 30) / 2) + 'px'; lnx.style.left = (r.right - w.left - 46) + 'px'; lnx.hidden = false;
+  lnm.style.top = lnx.style.top; lnm.style.left = (r.right - w.left - 90) + 'px'; lnm.hidden = false;
 }
 document.addEventListener('selectionchange', updateLnx);
 page.addEventListener('input', updateLnx); page.addEventListener('blur', () => setTimeout(updateLnx, 150));
@@ -884,7 +893,6 @@ function dragEnd(){
   if (d.to !== d.from) page.insertBefore(d.el, d.to > d.from ? d.kids[d.to].nextSibling : d.kids[d.to]);
   page.contentEditable = 'true';
   if (d.to !== d.from) { classify(); save(); snap(); if (sortTasks()) { classify(); save() } }
-  else if (d.touch && d.maxMove < 10) lineMenu(d.el);
 }
 /* Hold a line and let go without moving: Select text · Delete line · Copy */
 const lm = document.createElement('div'); lm.className = 'linemenu'; lm.hidden = true;
@@ -905,19 +913,6 @@ lm.addEventListener('click', async e => {
   else if (a === 'copy') { try { await navigator.clipboard.writeText(el.textContent); toast('Copied') } catch (x) { toast('Couldn\u2019t copy') } }
   else if (a === 'del') { if (saveTimer) save(); el.remove(); if (!page.children.length) render(''); classify(); save(); snap(); toast('Line deleted. Tap \u21B6 to undo') }
 });
-/* Phone: hold a line ~0.4 s, then drag */
-page.addEventListener('touchstart', e => {
-  if (e.touches.length !== 1 || busy) return;
-  const n = lineOf(e.target); if (!movable(n)) return;
-  lpEl = n; lpX = e.touches[0].clientX; lpY = e.touches[0].clientY;
-  clearTimeout(lpT); lpT = setTimeout(() => { lpT = 0; mode = 'x'; dragStart(lpEl, lpY); if (drag) drag.touch = true }, 420);
-}, { passive: true });
-page.addEventListener('touchmove', e => {
-  if (drag) { e.preventDefault(); drag.y = e.touches[0].clientY; return }
-  if (lpT && (Math.abs(e.touches[0].clientX - lpX) > 8 || Math.abs(e.touches[0].clientY - lpY) > 8)) { clearTimeout(lpT); lpT = 0 }
-}, { passive: false });
-const lpEnd = e => { clearTimeout(lpT); lpT = 0; if (drag) { if (e && e.cancelable) e.preventDefault(); dragEnd() } };
-page.addEventListener('touchend', lpEnd); page.addEventListener('touchcancel', lpEnd);
 page.addEventListener('contextmenu', e => { if (drag) e.preventDefault() });
 /* Mac: a ⋮⋮ handle appears at the left of the line under the pointer */
 if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
