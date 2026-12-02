@@ -216,7 +216,7 @@ html.locked #loginSheet{display:flex!important}
 </div>
 <main id="main"><div class="scroll" id="scroll"><div class="movebar" id="movebar" hidden>
   <button class="mb-next" id="barNext" hidden></button>
-  <span class="ml">Move to</span>
+  <span class="ml">Pick a date</span>
   <button data-n="1"><b></b><small></small></button>
   <button data-n="2"><b></b><small></small></button>
   <button data-n="3"><b></b><small></small></button>
@@ -442,7 +442,7 @@ function classify(){
   const dm = [...groups].reverse().find(gr => gr.some(el => el.textContent.trim() && !el.classList.contains('sec')));
   if (dm && groups.length > 1) {
     const items = dm.filter(el => el.textContent.trim() && !el.classList.contains('sec'));
-    items.forEach(el => { el.classList.add('m'); if (!markOf(el.textContent.trim()) && !REM.test(el.textContent)) el.classList.add('pending') });
+    items.forEach(el => { el.classList.add('m', 'dmi'); if (!markOf(el.textContent.trim()) && !REM.test(el.textContent)) el.classList.add('pending') });
     const done = items.filter(el => el.classList.contains('done')).length;
     if (items.length > 2) items[0].dataset.count = `${done} of ${items.length}`;
   }
@@ -562,6 +562,8 @@ $('repAdd').onclick = () => {
 };
 function render(text){
   page.innerHTML = text.split('\n').map(l => `<div>${l ? esc(l) : '<br>'}</div>`).join('');
+  for (const el of page.children) el.dataset.pm = markOf(el.textContent.trim()) || '';
+  pendingMark = null;
   classify();
 }
 function read(){
@@ -594,6 +596,7 @@ function load(){
 let busy = false;
 function go(delta, target){
   if (busy) return;
+  checkPending(true);
   if (snapT) snap();
   const next = target || addDays(cur, delta);
   if (key(next) === key(cur)) { wrap.style.transform = ''; wrap.style.opacity = ''; return }
@@ -671,7 +674,7 @@ page.addEventListener('paste', e => {
   const t = (e.clipboardData || window.clipboardData).getData('text/plain');
   document.execCommand('insertText', false, t);
 });
-page.addEventListener('blur', () => { if (saveTimer) save(); resort() });
+page.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== page) checkPending(false) }, 250); if (saveTimer) save(); resort() });
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) save(); if (!document.hidden && !busy && document.activeElement !== page) { const t = today(); if (window._lastSeen && key(window._lastSeen) !== key(t) && key(cur) === key(window._lastSeen)) { cur = t; load() } window._lastSeen = t } });
 window._lastSeen = today();
 window.addEventListener('pagehide', () => { if (saveTimer) save() });
@@ -794,6 +797,28 @@ function caretLine(){
 }
 /* The next date (after this page) where the same task appears, so you can see where you sent it */
 const _nx = new Map();
+/* A new X or # must be sent to a date. If you leave the line without choosing one, the mark is taken off. */
+let pendingMark = null;
+function notePending(){
+  const ln = caretLine(); if (!ln || ln.classList.contains('dmi')) return;
+  const m = markOf(ln.textContent.trim()) || '';
+  if ((m === 'X' || m === '#') && (ln.dataset.pm || '') !== m) pendingMark = ln;
+  ln.dataset.pm = m;
+}
+function checkPending(force){
+  const ln = pendingMark; if (!ln) return;
+  if (!force && ($('calSheet').classList.contains('open') || caretLine() === ln)) return;
+  pendingMark = null;
+  if (!ln.isConnected || ln.classList.contains('dmi')) return;
+  const t = ln.textContent.trim(), m = markOf(t), task = stripMark(t);
+  if (!(m === 'X' || m === '#') || !task) return;
+  _nx.delete(key(cur) + '|' + task.toLowerCase());
+  if (nextDateOf(task)) return;
+  ln.textContent = task; ln.dataset.pm = '';
+  classify(); save(); if (sortTasks()) { classify(); save() } toast(`${m} removed: choose a new date to keep it`);
+}
+page.addEventListener('input', notePending);
+document.addEventListener('selectionchange', () => setTimeout(() => checkPending(false), 0));
 function nextDateOf(task){
   task = task.trim().toLowerCase(); if (!task) return null;
   const ck = key(cur) + '|' + task, hit = _nx.get(ck); if (hit && Date.now() - hit.at < 4000) return hit.v;
@@ -808,7 +833,7 @@ function updateBar(){
   if ($('calSheet').classList.contains('open')) return;
   const ln = caretLine(), t = ln ? ln.textContent.trim() : '';
   const m = ln && markOf(t);
-  if (!ln || !(m === '#' || m === 'X') || !stripMark(t) || busy) { bar.hidden = true; barLine = null; return }
+  if (!ln || !(m === '#' || m === 'X') || !stripMark(t) || busy || ln.classList.contains('dmi')) { bar.hidden = true; barLine = null; return }
   barLine = ln;
   bar.querySelectorAll('[data-n]').forEach(b => { const d = addDays(cur, +b.dataset.n); b.querySelector('b').textContent = relWord(d); b.querySelector('small').textContent = DAY[d.getDay()].slice(0,3) + ' ' + d.getDate() });
   const nx = nextDateOf(stripMark(t));
@@ -869,7 +894,7 @@ function moveTo(target){
   S.set(k, nt);
   const h = hist[key(target)]; if (h) { h.stack = h.stack.slice(0, h.i + 1); h.stack.push(nt); h.i = h.stack.length - 1 }
   if (snapT) snap();
-  bar.hidden = true; barLine = null;
+  bar.hidden = true; barLine = null; if (pendingMark === ln) pendingMark = null;
   toast('Moved to ' + shortDate(target));
 }
 bar.addEventListener('pointerdown', e => { if (e.target.tagName !== 'INPUT') e.preventDefault() });
