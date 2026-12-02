@@ -69,6 +69,8 @@ main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
 .page.dragging>div{transition:transform .16s cubic-bezier(.2,.8,.2,1)}
 .page>div.lift{transition:none!important;z-index:5;border-radius:10px;box-shadow:0 10px 28px var(--shade),0 0 0 2px var(--gold);background:var(--sheet)}
 .grip{position:absolute;width:18px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px;letter-spacing:-3px;cursor:grab;opacity:.55;z-index:4;user-select:none;touch-action:none}
+.linemenu{position:absolute;z-index:6;display:flex;gap:6px;padding:6px;background:var(--sheet);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px var(--shade)}.linemenu[hidden]{display:none}
+.linemenu button{height:42px;padding:0 14px;border-radius:10px;background:var(--soft);font-weight:600;font-size:15px;white-space:nowrap}.linemenu .del{color:var(--ink)}
 .grip:hover{opacity:1;color:var(--gold)}.grip[hidden]{display:none}
 .page>.hd{display:none}
 .page>.ct{border-radius:16px 16px 0 0;padding-top:10px}
@@ -838,7 +840,7 @@ function dragStart(el, y){
   page.contentEditable = 'false'; page.classList.add('dragging'); bar.hidden = true;
   const kids = [...page.children], from = kids.indexOf(el), st = scroller.scrollTop;
   const pos = kids.map(k => { const r = k.getBoundingClientRect(); return { top: r.top + st, h: r.height } });
-  drag = { el, kids, from, to: from, y0: y, y, st0: st, pos, h: pos[from].h, raf: 0, minI: HEAD.test((kids[0] || {}).textContent ? kids[0].textContent.trim() : '') ? 1 : 0 };
+  drag = { el, kids, from, to: from, y0: y, y, maxMove: 0, st0: st, pos, h: pos[from].h, raf: 0, minI: HEAD.test((kids[0] || {}).textContent ? kids[0].textContent.trim() : '') ? 1 : 0 };
   el.classList.add('lift');
   if (navigator.vibrate) try { navigator.vibrate(12) } catch (e) {}
   dragLoop();
@@ -848,7 +850,7 @@ function dragLoop(){
   const sr = scroller.getBoundingClientRect(), rel = d.y - sr.top, vh = sr.height;
   let sp = 0; if (rel < 70) sp = -Math.ceil((70 - rel) / 5); else if (rel > vh - 70) sp = Math.ceil((rel - vh + 70) / 5);
   if (sp) scroller.scrollTop += sp;
-  const dy = d.y - d.y0 + (scroller.scrollTop - d.st0);
+  const dy = d.y - d.y0 + (scroller.scrollTop - d.st0); d.maxMove = Math.max(d.maxMove, Math.abs(d.y - d.y0));
   d.el.style.transform = `translateY(${dy}px)`;
   const c = d.pos[d.from].top + d.h / 2 + dy; let to = d.from;
   for (let i = 0; i < d.kids.length; i++) { if (i === d.from) continue; const p = d.pos[i], mid = p.top + p.h / 2; if (i < d.from && c < mid) to = Math.min(to, i); if (i > d.from && c > mid) to = Math.max(to, i) }
@@ -862,13 +864,33 @@ function dragEnd(){
   if (d.to !== d.from) page.insertBefore(d.el, d.to > d.from ? d.kids[d.to].nextSibling : d.kids[d.to]);
   page.contentEditable = 'true';
   if (d.to !== d.from) { classify(); save(); snap(); if (sortTasks()) { classify(); save() } }
+  else if (d.touch && d.maxMove < 10) lineMenu(d.el);
 }
+/* Hold a line and let go without moving: Select text · Delete line · Copy */
+const lm = document.createElement('div'); lm.className = 'linemenu'; lm.hidden = true;
+lm.innerHTML = '<button data-a="sel">Select text</button><button data-a="del" class="del">Delete line</button><button data-a="copy">Copy</button>';
+wrap.appendChild(lm); let lmEl = null;
+function lineMenu(el){
+  lmEl = el; const r = el.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+  lm.hidden = false; lm.style.left = '16px';
+  const below = r.bottom - w.top + 6, above = r.top - w.top - lm.offsetHeight - 6;
+  lm.style.top = (r.bottom + lm.offsetHeight + 12 > innerHeight && above > 0 ? above : below) + 'px';
+}
+const lmHide = () => { lm.hidden = true; lmEl = null };
+document.addEventListener('touchstart', e => { if (!lm.hidden && !lm.contains(e.target)) lmHide() }, { passive: true });
+lm.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+lm.addEventListener('click', async e => {
+  const a = e.target.closest('button') && e.target.closest('button').dataset.a, el = lmEl; if (!a || !el) return; lmHide();
+  if (a === 'sel') { page.focus(); const rg = document.createRange(); rg.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(rg) }
+  else if (a === 'copy') { try { await navigator.clipboard.writeText(el.textContent); toast('Copied') } catch (x) { toast('Couldn\u2019t copy') } }
+  else if (a === 'del') { if (saveTimer) save(); el.remove(); if (!page.children.length) render(''); classify(); save(); snap(); toast('Line deleted. Tap \u21B6 to undo') }
+});
 /* Phone: hold a line ~0.4 s, then drag */
 page.addEventListener('touchstart', e => {
   if (e.touches.length !== 1 || busy) return;
   const n = lineOf(e.target); if (!movable(n)) return;
   lpEl = n; lpX = e.touches[0].clientX; lpY = e.touches[0].clientY;
-  clearTimeout(lpT); lpT = setTimeout(() => { lpT = 0; mode = 'x'; dragStart(lpEl, lpY) }, 420);
+  clearTimeout(lpT); lpT = setTimeout(() => { lpT = 0; mode = 'x'; dragStart(lpEl, lpY); if (drag) drag.touch = true }, 420);
 }, { passive: true });
 page.addEventListener('touchmove', e => {
   if (drag) { e.preventDefault(); drag.y = e.touches[0].clientY; return }
