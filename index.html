@@ -164,6 +164,9 @@ html.locked #loginSheet{display:flex!important}
 .rep-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--soft)}.rep-row span{flex:1}.rep-row small{color:var(--mute);white-space:nowrap}.rep-row button{width:36px;height:36px;padding:0;text-align:center;background:none;color:var(--none);font-size:18px}
 .rep-add{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.rep-add select,.rep-add input{font:inherit;font-size:15px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 8px;min-width:0}
 .rep-list{overflow:auto;max-height:40vh}
+.mfa-key{font-family:ui-monospace,Menlo,monospace;font-size:17px;letter-spacing:.08em;word-break:break-all;background:var(--soft);padding:10px;border-radius:10px;user-select:all;text-align:center}
+.mfa-step{margin:8px 0;font-size:15px;line-height:1.5}
+#mfaCode{text-align:center;font-size:22px;letter-spacing:.3em;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
 .rv-p{margin:0 0 6px;font-size:16px;line-height:1.5}
 .hb{padding:10px 0;border-top:1px solid var(--soft)}.hb:first-of-type{border-top:0}
 .hb-top{display:flex;justify-content:space-between;gap:8px;font-size:16px}.hb-lab{font-size:13px;font-weight:700;color:var(--mute);white-space:nowrap}
@@ -222,6 +225,7 @@ html.locked #loginSheet{display:flex!important}
   <button id="openReview">Fortnightly review</button>
   <button id="openRep">Repeats: birthdays, monthly items</button>
   <button id="remBtn">Turn on reminders</button>
+  <button id="mfaBtn">Two-step sign-in (Google Authenticator)</button>
   <button id="editTpl">Edit Mon–Sat template</button>
   <button id="editSun">Edit Sunday template</button>
   <button id="resetDay" class="danger">Reset this page to template</button>
@@ -260,6 +264,11 @@ html.locked #loginSheet{display:flex!important}
   <div style="display:flex;align-items:center;gap:10px"><span style="font-size:20px;font-weight:600;white-space:nowrap">I am</span><input type="text" id="wordIn" autocomplete="off" autocapitalize="none" placeholder="desireless, happy, God…" aria-label="I am" style="flex:1;text-align:left;text-align-last:left;padding:0 14px"></div>
   <div class="row" style="margin-top:8px"><button id="wordCancel">Cancel</button><button id="wordSave" class="primary">Save</button></div>
 </div></div>
+<div class="sheet" id="mfaSheet"><div class="panel">
+  <h2>Two-step sign-in</h2>
+  <div id="mfaBody"></div>
+  <div class="row" style="margin-top:6px"><button id="mfaClose">Close</button><button id="mfaGo" class="primary" hidden>Confirm</button></div>
+</div></div>
 <div class="sheet" id="repSheet"><div class="panel">
   <h2>Repeats</h2>
   <p class="hint">Added once, these appear by themselves in your personal section (the block above the daily list) on the right day.</p>
@@ -293,6 +302,11 @@ html.locked #loginSheet{display:flex!important}
   <input type="password" id="lgPass" autocomplete="current-password" placeholder="Password" aria-label="Password">
   <div class="row" style="margin-top:6px"><button id="lgNew">Create account</button><button id="lgGo" class="primary">Sign in</button></div>
   <button id="lgForgot" style="text-align:center;background:none;height:40px">Forgot password</button>
+  <div id="lgMfa" hidden>
+    <p class="hint" style="text-align:center;margin:4px 0">Enter the 6-digit code from Google Authenticator</p>
+    <input id="lgCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" aria-label="Authenticator code" style="text-align:center;font-size:22px;letter-spacing:.3em">
+    <div class="row" style="margin-top:6px"><button id="lgCodeBack">Back</button><button id="lgCodeGo" class="primary">Verify</button></div>
+  </div>
   <p class="hint" id="loginHint" style="text-align:center"></p>
 </div></div>
 <div class="toast" id="toast"></div>
@@ -706,7 +720,7 @@ document.addEventListener('keydown', e => {
 
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800) }
 const menu = $('menu'), tplSheet = $('tplSheet');
-$('menuBtn').onclick = () => { remLabel(); if (saveTimer) save(); $('resetDay').textContent = 'Reset this page to template'; menu.classList.add('open') };
+$('menuBtn').onclick = () => { remLabel(); mfaLabel(); if (saveTimer) save(); $('resetDay').textContent = 'Reset this page to template'; menu.classList.add('open') };
 $('closeMenu').onclick = () => menu.classList.remove('open');
 menu.onclick = e => { if (e.target === menu) menu.classList.remove('open') };
 tplSheet.onclick = e => { if (e.target === tplSheet) tplSheet.classList.remove('open') };
@@ -1279,8 +1293,58 @@ async function lgDo(create){
   if (!fbAuth) { toast('Still connecting, try again in a moment'); return }
   if (!em || !pw) { toast('Enter email and password'); return }
   try { create ? await fbAuth.createUserWithEmailAndPassword(em, pw) : await fbAuth.signInWithEmailAndPassword(em, pw); $('lgPass').value = ''; }
-  catch (e) { toast(fbErr(e)) }
+  catch (e) {
+    if (e && e.code === 'auth/multi-factor-auth-required' && e.resolver) { mfaResolver = e.resolver; $('lgMfa').hidden = false; $('lgCode').value = ''; setTimeout(() => $('lgCode').focus(), 50); $('loginHint').textContent = ''; return }
+    toast(fbErr(e));
+  }
 }
+/* ===== Two-step sign-in with Google Authenticator (TOTP) ===== */
+let mfaResolver = null, mfaSecret = null;
+async function TOTP(){
+  if (firebase.auth && firebase.auth.TotpMultiFactorGenerator) return firebase.auth.TotpMultiFactorGenerator;
+  const m = await import(FBV + 'firebase-auth.js'); return m.TotpMultiFactorGenerator;
+}
+const codeOk = c => /^\d{6}$/.test(c);
+async function lgCodeGo(){
+  const c = $('lgCode').value.replace(/\s/g, ''); if (!codeOk(c)) { toast('Enter the 6-digit code'); return }
+  try {
+    const G = await TOTP(); const hint = mfaResolver.hints.find(h => h.factorId === 'totp') || mfaResolver.hints[0];
+    await mfaResolver.resolveSignIn(G.assertionForSignIn(hint.uid, c));
+    mfaResolver = null; $('lgMfa').hidden = true; $('lgPass').value = '';
+  } catch (e) { toast((e && e.code || '').includes('invalid-verification-code') ? 'Wrong code. Try the newest one' : (e && e.code || '').includes('expired') ? 'Took too long. Sign in again' : 'Couldn\u2019t verify, try again') }
+}
+$('lgCodeGo').onclick = lgCodeGo;
+$('lgCode').addEventListener('keydown', e => { if (e.key === 'Enter') lgCodeGo() });
+$('lgCode').addEventListener('input', () => { if (codeOk($('lgCode').value.trim())) lgCodeGo() });
+$('lgCodeBack').onclick = () => { mfaResolver = null; $('lgMfa').hidden = true };
+function mfaOn(){ const u = fbAuth && fbAuth.currentUser; return !!(u && u.multiFactor && u.multiFactor.enrolledFactors.some(f => f.factorId === 'totp')) }
+function mfaLabel(){ $('mfaBtn').textContent = mfaOn() ? 'Two-step sign-in: On \u2713' : 'Turn on two-step sign-in (Google Authenticator)' }
+function mfaShow(html, confirm){ $('mfaBody').innerHTML = html; $('mfaGo').hidden = !confirm; $('mfaSheet').classList.add('open') }
+const reLogin = e => (e && e.code || '').includes('requires-recent-login');
+$('mfaBtn').onclick = async () => {
+  menu.classList.remove('open');
+  const u = fbAuth && fbAuth.currentUser; if (!u) { toast('Sign in first'); return }
+  if (mfaOn()) { mfaShow(`<p class="mfa-step"><b>On.</b> Signing in on a new device asks for the 6-digit code from Google Authenticator.</p><button id="mfaOff" style="width:100%;margin-top:6px">Turn off two-step sign-in</button>`, false);
+    $('mfaOff').onclick = async () => { try { const f = u.multiFactor.enrolledFactors.find(x => x.factorId === 'totp'); await u.multiFactor.unenroll(f); toast('Two-step sign-in is off'); $('mfaSheet').classList.remove('open'); mfaLabel() } catch (e) { toast(reLogin(e) ? 'For safety, sign out and sign in again, then try' : 'Couldn\u2019t turn it off, try again') } };
+    return }
+  mfaShow('<p class="mfa-step">Getting your setup key…</p>', false);
+  try {
+    const G = await TOTP(); const session = await u.multiFactor.getSession();
+    mfaSecret = await G.generateSecret(session);
+    const key = mfaSecret.secretKey.replace(/(.{4})/g, '$1 ').trim(), link = mfaSecret.generateQrCodeUrl(u.email, 'Shani');
+    mfaShow(`<p class="mfa-step"><b>1.</b> Install <b>Google Authenticator</b> on your phone.</p>
+      <p class="mfa-step"><b>2.</b> On your phone, tap <a href="${esc(link)}"><b>Add to Google Authenticator</b></a>.<br>Or in the app tap <b>+</b> → <b>Enter a setup key</b>, name it <b>Shani</b>, and type this key:</p>
+      <div class="mfa-key">${esc(key)}</div>
+      <p class="mfa-step"><b>3.</b> Type the 6-digit code the app now shows for Shani:</p>
+      <input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code">`, true);
+  } catch (e) { mfaShow(`<p class="mfa-step">${reLogin(e) ? 'For safety, Google wants a fresh sign-in first. Sign out, sign in again, then tap this again.' : 'Two-step sign-in isn\u2019t switched on for Shani yet, or there was a network problem. Try again in a minute.'}</p>`, false) }
+};
+$('mfaGo').onclick = async () => {
+  const c = ($('mfaCode') && $('mfaCode').value || '').replace(/\s/g, ''); if (!codeOk(c)) { toast('Enter the 6-digit code'); return }
+  try { const G = await TOTP(); await fbAuth.currentUser.multiFactor.enroll(G.assertionForEnrollment(mfaSecret, c), 'Google Authenticator'); mfaSecret = null; $('mfaSheet').classList.remove('open'); mfaLabel(); toast('Two-step sign-in is on \u2713') }
+  catch (e) { toast((e && e.code || '').includes('invalid-verification-code') ? 'Wrong code. Use the newest code for Shani' : reLogin(e) ? 'Sign out and in again, then retry' : 'Couldn\u2019t confirm, try again') }
+};
+$('mfaClose').onclick = () => $('mfaSheet').classList.remove('open');
 $('lgGo').onclick = () => lgDo(false);
 $('lgNew').onclick = () => lgDo(true);
 $('lgPass').addEventListener('keydown', e => { if (e.key === 'Enter') lgDo(false) });
