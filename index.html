@@ -1350,7 +1350,16 @@ $('mfaBtn').onclick = async () => {
       <div class="mfa-key">${esc(key)}</div>
       <p class="mfa-step"><b>3.</b> Type the 6-digit code the app now shows for Shani:</p>
       <input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code">`, true);
-  } catch (e) { mfaShow(`<p class="mfa-step">${reLogin(e) ? 'For safety, Google wants a fresh sign-in first. Sign out, sign in again, then tap this again.' : 'Two-step sign-in isn\u2019t switched on for Shani yet, or there was a network problem. Try again in a minute.'}</p>`, false) }
+  } catch (e) {
+    const m = (e && (e.code || e.message)) || '';
+    if (/UNVERIFIED_EMAIL/i.test(m)) {
+      try { await u.sendEmailVerification() } catch (x) {}
+      mfaShow(`<p class="mfa-step"><b>First, confirm your email.</b> Google needs this before two-step sign-in can be turned on.</p><p class="mfa-step">We've sent a link to <b>${esc(u.email)}</b>. Open it (check Spam too), then come back here and tap <b>I've confirmed</b>.</p><button id="mfaVerified" class="primary" style="width:100%;margin-top:6px">I've confirmed</button>`, false);
+      $('mfaVerified').onclick = async () => { try { await u.reload(); await u.getIdToken(true) } catch (x) {} if (u.emailVerified) $('mfaBtn').onclick(); else toast('Not confirmed yet. Open the link in the email first') };
+      return;
+    }
+    mfaShow(`<p class="mfa-step">${reLogin(e) ? 'For safety, Google wants a fresh sign-in first. Sign out, sign in again, then tap this again.' : 'Couldn\u2019t start setup. Check your internet and try again.'}</p><p class="hint">Details: ${esc(String(m).slice(0, 120))}</p>`, false);
+  }
 };
 $('mfaGo').onclick = async () => {
   const c = ($('mfaCode') && $('mfaCode').value || '').replace(/\s/g, ''); if (!codeOk(c)) { toast('Enter the 6-digit code'); return }
