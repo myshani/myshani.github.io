@@ -100,7 +100,8 @@ main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
 .alarm button{background:var(--gold);color:var(--onGold);font-weight:700;padding:0 14px}
 .movebar{position:absolute;left:16px;right:16px;z-index:3;display:flex;align-items:center;gap:6px;padding:6px;background:var(--sheet);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px var(--shade)}
 .movebar[hidden]{display:none}
-.movebar{flex-wrap:wrap}.movebar .mb-next{flex:1 1 100%;height:40px;flex-direction:row;gap:6px;font-size:14px;background:transparent;border:1.5px solid var(--gold);color:var(--ink)}.movebar .mb-next[hidden]{display:none}.movebar .mb-next b{font-size:14px;color:var(--gold)}
+.movebar{flex-wrap:wrap}.movebar .mb-row{flex:1 1 100%;display:flex;gap:6px}.movebar .mb-row[hidden]{display:none}.movebar .mb-ok{flex:0 0 auto;height:40px;padding:0 14px;flex-direction:row;font-weight:700;font-size:14px;background:var(--gold);color:var(--onGold)}
+.movebar .mb-next{flex:1 1 auto;height:40px;flex-direction:row;gap:6px;font-size:14px;background:transparent;border:1.5px solid var(--gold);color:var(--ink)}.movebar .mb-next[hidden]{display:none}.movebar .mb-next b{font-size:14px;color:var(--gold)}
 .movebar .ml{font-size:13px;color:var(--mute);padding:0 4px 0 6px;white-space:nowrap}
 .movebar button{flex:1;height:48px;border-radius:10px;background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;position:relative;padding:0 4px}
 .movebar b{font-size:13px;white-space:nowrap}.movebar small{font-size:11px;color:var(--mute);white-space:nowrap}
@@ -215,7 +216,7 @@ html.locked #loginSheet{display:flex!important}
   <button class="searchbtn" id="searchBtn" aria-label="Search all days"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
 </div>
 <main id="main"><div class="scroll" id="scroll"><div class="movebar" id="movebar" hidden>
-  <button class="mb-next" id="barNext" hidden></button>
+  <div class="mb-row" id="barRow" hidden><button class="mb-next" id="barNext"></button><button class="mb-ok" id="barOk" aria-label="OK, close">✓ OK</button></div>
   <span class="ml">Pick a date</span>
   <button data-n="1"><b></b><small></small></button>
   <button data-n="2"><b></b><small></small></button>
@@ -829,6 +830,7 @@ function nextDateOf(task){
   }
   _nx.set(ck, { v, at: Date.now() }); return v;
 }
+let barShut = null;
 function updateBar(){
   if ($('calSheet').classList.contains('open')) return;
   const ln = caretLine(), t = ln ? ln.textContent.trim() : '';
@@ -837,12 +839,14 @@ function updateBar(){
   barLine = ln;
   bar.querySelectorAll('[data-n]').forEach(b => { const d = addDays(cur, +b.dataset.n); b.querySelector('b').textContent = relWord(d); b.querySelector('small').textContent = DAY[d.getDay()].slice(0,3) + ' ' + d.getDate() });
   const nx = nextDateOf(stripMark(t));
-  if (nx) { $('barNext').innerHTML = `Already sent to <b>${DAY[nx.d.getDay()].slice(0,3)} ${nx.d.getDate()} ${MON[nx.d.getMonth()]}</b>${nx.m ? ' · marked ' + nx.m : ''} · Open ›`; $('barNext').hidden = false; $('barNext').onclick = () => { bar.hidden = true; go(0, nx.d) } }
-  else $('barNext').hidden = true;
+  if (barShut === ln) { bar.hidden = true; return }
+  if (nx) { $('barNext').innerHTML = `Sent to <b>${DAY[nx.d.getDay()].slice(0,3)} ${nx.d.getDate()} ${MON[nx.d.getMonth()]}</b>${nx.m ? ' · ' + nx.m : ''} · Open ›`; $('barRow').hidden = false; $('barNext').onclick = () => { bar.hidden = true; go(0, nx.d) } }
+  else $('barRow').hidden = true;
   bar.style.top = (ln.offsetTop + ln.offsetHeight + 6) + 'px';
   bar.hidden = false;
 }
-document.addEventListener('selectionchange', updateBar);
+document.addEventListener('selectionchange', () => { const ln = caretLine(); if (barShut && ln !== barShut) barShut = null; updateBar() });
+$('barOk').addEventListener('click', () => { barShut = barLine; bar.hidden = true; barLine = null });
 /* ✕ at the right end of the line you're in: one tap deletes the whole line (↶ brings it back) */
 const lnx = document.createElement('button'); lnx.className = 'lnx'; lnx.type = 'button'; lnx.textContent = '\u2715'; lnx.setAttribute('aria-label', 'Delete this line'); lnx.hidden = true; wrap.appendChild(lnx);
 let lnxEl = null;
