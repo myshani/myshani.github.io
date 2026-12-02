@@ -8,5 +8,8 @@ jobs:
     steps:
       - run: |
           curl -s -o a.js https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js
-          wc -c a.js; echo "compat TOTP:"; grep -o "TotpMultiFactorGenerator[^,;]\{0,60\}" a.js | head -5
-          grep -o "assertionForSignIn\|generateSecret\|resolveSignIn\|multiFactor" a.js | sort | uniq -c
+          echo "== resolveSignIn"; grep -o ".\{0,160\}resolveSignIn(.\{0,260\}" a.js | head -4
+          echo "== enroll"; grep -o ".\{0,60\}async enroll(.\{0,400\}" a.js | head -3
+          echo "== _process"; grep -o ".\{0,80\}_process(.\{0,200\}" a.js | head -6
+          echo "== fromIdtoken"; grep -o ".\{0,40\}_fromIdtoken.\{0,160\}" a.js | head -3
+          echo "== resolver attach"; grep -o ".\{0,120\}resolver.\{0,120\}" a.js | head -6
