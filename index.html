@@ -1300,16 +1300,30 @@ async function lgDo(create){
 }
 /* ===== Two-step sign-in with Google Authenticator (TOTP) ===== */
 let mfaResolver = null, mfaSecret = null;
-async function TOTP(){
-  if (firebase.auth && firebase.auth.TotpMultiFactorGenerator) return firebase.auth.TotpMultiFactorGenerator;
-  const m = await import(FBV + 'firebase-auth.js'); return m.TotpMultiFactorGenerator;
+/* Authenticator codes talk to Google's sign-in service directly (the compat library has no TOTP helper) */
+async function idtk(path, body){
+  const r = await fetch('https://identitytoolkit.googleapis.com/v2/' + path + '?key=' + FB.apiKey, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const m = (j.error && j.error.message) || String(r.status); const e = new Error(m);
+    e.code = /INVALID_MFA_PENDING|SESSION_EXPIRED|EXPIRED/.test(m) ? 'auth/code-expired' : /INVALID_CODE|INVALID_VERIFICATION|TOTP/.test(m) ? 'auth/invalid-verification-code' : /CREDENTIAL_TOO_OLD|TOKEN_EXPIRED|RECENT/.test(m) ? 'auth/requires-recent-login' : 'auth/' + m; throw e }
+  return j;
 }
+const TOTPx = {
+  async generateSecret(user){
+    const j = await idtk('accounts/mfaEnrollment:start', { idToken: await user.getIdToken(true), totpEnrollmentInfo: {} });
+    const t = j.totpSessionInfo || {}, key = t.sharedSecretKey;
+    const link = `otpauth://totp/Shani:${encodeURIComponent(user.email || 'me')}?secret=${key}&issuer=Shani&algorithm=${t.hashingAlgorithm || 'SHA1'}&digits=${t.verificationCodeLength || 6}&period=${t.periodSec || 30}`;
+    return { secretKey: key, sessionInfo: t.sessionInfo, link };
+  },
+  enrollAssertion: (secret, code) => ({ factorId: 'totp', _process: (auth, session, displayName) => idtk('accounts/mfaEnrollment:finalize', { idToken: session.credential, displayName: displayName || 'Google Authenticator', totpVerificationInfo: { sessionInfo: secret.sessionInfo, verificationCode: code } }) }),
+  signInAssertion: (uid, code) => ({ factorId: 'totp', _process: (auth, session) => idtk('accounts/mfaSignIn:finalize', { mfaPendingCredential: session.credential, mfaEnrollmentId: uid, totpVerificationInfo: { verificationCode: code } }) })
+};
 const codeOk = c => /^\d{6}$/.test(c);
 async function lgCodeGo(){
   const c = $('lgCode').value.replace(/\s/g, ''); if (!codeOk(c)) { toast('Enter the 6-digit code'); return }
   try {
-    const G = await TOTP(); const hint = mfaResolver.hints.find(h => h.factorId === 'totp') || mfaResolver.hints[0];
-    await mfaResolver.resolveSignIn(G.assertionForSignIn(hint.uid, c));
+    const hint = mfaResolver.hints.find(h => h.factorId === 'totp') || mfaResolver.hints[0];
+    await mfaResolver.resolveSignIn(TOTPx.signInAssertion(hint.uid, c));
     mfaResolver = null; $('lgMfa').hidden = true; $('lgPass').value = '';
   } catch (e) { toast((e && e.code || '').includes('invalid-verification-code') ? 'Wrong code. Try the newest one' : (e && e.code || '').includes('expired') ? 'Took too long. Sign in again' : 'Couldn\u2019t verify, try again') }
 }
@@ -1329,9 +1343,8 @@ $('mfaBtn').onclick = async () => {
     return }
   mfaShow('<p class="mfa-step">Getting your setup key…</p>', false);
   try {
-    const G = await TOTP(); const session = await u.multiFactor.getSession();
-    mfaSecret = await G.generateSecret(session);
-    const key = mfaSecret.secretKey.replace(/(.{4})/g, '$1 ').trim(), link = mfaSecret.generateQrCodeUrl(u.email, 'Shani');
+    mfaSecret = await TOTPx.generateSecret(u);
+    const key = mfaSecret.secretKey.replace(/(.{4})/g, '$1 ').trim(), link = mfaSecret.link;
     mfaShow(`<p class="mfa-step"><b>1.</b> Install <b>Google Authenticator</b> on your phone.</p>
       <p class="mfa-step"><b>2.</b> On your phone, tap <a href="${esc(link)}"><b>Add to Google Authenticator</b></a>.<br>Or in the app tap <b>+</b> → <b>Enter a setup key</b>, name it <b>Shani</b>, and type this key:</p>
       <div class="mfa-key">${esc(key)}</div>
@@ -1341,7 +1354,7 @@ $('mfaBtn').onclick = async () => {
 };
 $('mfaGo').onclick = async () => {
   const c = ($('mfaCode') && $('mfaCode').value || '').replace(/\s/g, ''); if (!codeOk(c)) { toast('Enter the 6-digit code'); return }
-  try { const G = await TOTP(); await fbAuth.currentUser.multiFactor.enroll(G.assertionForEnrollment(mfaSecret, c), 'Google Authenticator'); mfaSecret = null; $('mfaSheet').classList.remove('open'); mfaLabel(); toast('Two-step sign-in is on \u2713') }
+  try { await fbAuth.currentUser.multiFactor.enroll(TOTPx.enrollAssertion(mfaSecret, c), 'Google Authenticator'); mfaSecret = null; $('mfaSheet').classList.remove('open'); mfaLabel(); toast('Two-step sign-in is on \u2713') }
   catch (e) { toast((e && e.code || '').includes('invalid-verification-code') ? 'Wrong code. Use the newest code for Shani' : reLogin(e) ? 'Sign out and in again, then retry' : 'Couldn\u2019t confirm, try again') }
 };
 $('mfaClose').onclick = () => $('mfaSheet').classList.remove('open');
