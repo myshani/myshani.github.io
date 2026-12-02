@@ -282,6 +282,11 @@ html.locked #loginSheet{display:flex!important}
   <div id="mfaBody"></div>
   <div class="row" style="margin-top:6px"><button id="mfaClose">Close</button><button id="mfaGo" class="primary" hidden>Confirm</button></div>
 </div></div>
+<div class="sheet" id="remAsk"><div class="panel">
+  <h2>Turn on reminders?</h2>
+  <p class="hint">So "@ 3:00 PM" lines reach you on this device even when Shani is closed.</p>
+  <div class="row" style="margin-top:6px"><button id="remAskNo">Not now</button><button id="remAskYes" class="primary">Turn on</button></div>
+</div></div>
 <div class="sheet" id="repSheet"><div class="panel">
   <h2>Repeats</h2>
   <p class="hint">Added once, these appear by themselves in your personal section (the block above the daily list) on the right day.</p>
@@ -1550,7 +1555,7 @@ $('lgGo').onclick = () => lgDo(false);
 $('lgNew').onclick = () => lgDo(true);
 $('lgPass').addEventListener('keydown', e => { if (e.key === 'Enter') lgDo(false) });
 $('lgForgot').onclick = async () => { const em = $('lgEmail').value.trim(); if (!em) { toast('Type your email first'); return } try { await fbAuth.sendPasswordResetEmail(em); toast('Reset link sent to ' + em) } catch (e) { toast(fbErr(e)) } };
-$('acctBtn').onclick = async () => { if (fbAuth) await fbAuth.signOut() };
+$('acctBtn').onclick = async () => { if (S.get('shani:pushOn') === '1') await remOff(true); if (fbAuth) await fbAuth.signOut() };
 /* ===== Reminders: "@ 3:00 PM" lines arrive as notifications even when Shani is closed (sent by a small GitHub job) ===== */
 const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -1577,14 +1582,22 @@ async function remOn(ask){
     remLabel(); return true;
   } catch (e) { if (ask) toast('Couldn’t turn on reminders: ' + ((e && e.message) || 'try again')); return false }
 }
-async function remOff(){
+async function remOff(quiet){
   try {
     const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe();
     const r = pushRefs(); if (r) await r.subs.set({ devices: { [devId()]: firebase.firestore.FieldValue.delete() } }, { merge: true });
   } catch (e) {}
-  S.del('shani:pushOn'); remLabel(); toast('Reminders off on this device');
+  S.del('shani:pushOn'); remLabel(); if (!quiet) toast('Reminders off on this device');
+}
+/* After signing in: turn reminders back on by itself; if the phone needs your OK, ask with a pop-up */
+async function autoRem(){
+  if (!PUSH_OK || !(fbAuth && fbAuth.currentUser)) return;
+  if (S.get('shani:pushOn') === '1' || Notification.permission === 'granted') { remOn(false); return }
+  if (Notification.permission === 'default' && !(isIOS && !standalone)) $('remAsk').classList.add('open');
 }
 function remLabel(){ $('remBtn').textContent = S.get('shani:pushOn') === '1' && PUSH_OK && Notification.permission === 'granted' ? 'Reminders on this device: On ✓ (tap to turn off)' : 'Turn on reminders (works with Shani closed)' }
+$('remAskNo').onclick = () => $('remAsk').classList.remove('open');
+$('remAskYes').onclick = async () => { $('remAsk').classList.remove('open'); if (await remOn(true)) toast('Reminders on \u2713') };
 $('remBtn').onclick = async () => { if (S.get('shani:pushOn') === '1' && PUSH_OK && Notification.permission === 'granted') return remOff(); if (await remOn(true)) toast('Reminders on: "@ 3:00 PM" lines will notify you') };
 function startSync(uid){
   const col = firebase.firestore().collection('users').doc(uid).collection('shani');
@@ -1613,7 +1626,7 @@ function startSync(uid){
     fbAuth.onAuthStateChanged(u => {
       setAcct(u);
       if (unsub) { unsub(); unsub = null } syncCol = null; syncReady = false;
-      if (u) { const prev = S.get('shani:uid'); if (prev && prev !== u.uid) wipeLocal(); S.raw('shani:uid', u.uid); unlock(); load(); startSync(u.uid); remLabel(); if (S.get('shani:pushOn') === '1') setTimeout(() => remOn(false), 3000) }
+      if (u) { const prev = S.get('shani:uid'); if (prev && prev !== u.uid) wipeLocal(); S.raw('shani:uid', u.uid); unlock(); load(); startSync(u.uid); remLabel(); setTimeout(autoRem, 2500) }
       else { setSync('off'); if (S.get('shani:uid')) wipeLocal(); lock(); load() }
     });
   } catch (e) { setSync('off') }
