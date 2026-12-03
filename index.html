@@ -239,6 +239,7 @@ html.locked #loginSheet{display:flex!important}
   <button id="openReview">Fortnightly review</button>
   <button id="openRep">Repeats: birthdays, monthly items</button>
   <button id="remBtn">Turn on reminders</button>
+  <button id="voiceBtn">Siri voice add: …</button>
   <button id="mfaBtn">Two-step sign-in (Google Authenticator)</button>
   <button id="editTpl">Edit Mon–Sat template</button>
   <button id="editSun">Edit Sunday template</button>
@@ -1599,6 +1600,76 @@ function remLabel(){ $('remBtn').textContent = S.get('shani:pushOn') === '1' && 
 $('remAskNo').onclick = () => $('remAsk').classList.remove('open');
 $('remAskYes').onclick = async () => { $('remAsk').classList.remove('open'); if (await remOn(true)) toast('Reminders on \u2713') };
 $('remBtn').onclick = async () => { if (S.get('shani:pushOn') === '1' && PUSH_OK && Notification.permission === 'granted') return remOff(); if (await remOn(true)) toast('Reminders on: "@ 3:00 PM" lines will notify you') };
+
+/* ===== Voice add (Siri): lines said to Siri wait in an inbox and drop into the right block of the right day ===== */
+function voiceInsert(text, it){
+  const L = text.split('\n'), line = `${it.text}${it.time ? ' @ ' + it.time : ''}`;
+  const groups = []; let g = [];
+  L.forEach((l, i) => { const t = l.trim(); if (i === 0 && HEAD.test(t)) return; if (isRuleT(t)) { if (g.length) groups.push(g); g = []; return } g.push(i) });
+  if (g.length) groups.push(g);
+  const has = gr => gr.some(i => L[i].trim() && !isSecT(L[i].trim()));
+  const dmI = groups.map(has).lastIndexOf(true);
+  const foodI = groups.findIndex(gr => gr.some(i => FOOD.test(L[i].trim())));
+  const dI = groups.findIndex(gr => gr.some(i => /^(Dispatches|Bookings)\b/i.test(stripMark(L[i].trim()))));
+  const ok = gi => gi >= 0 && gi !== dmI && gi !== foodI && gi !== dI && !groups[gi].some(i => /quot/i.test(L[i]) || isSecT(L[i].trim()));
+  let cands = (dI >= 0 ? groups.map((_, i) => i).slice(dI + 1, dmI) : groups.map((_, i) => i).slice(foodI + 1, dmI)).filter(ok);
+  const work = cands.length >= 2 ? cands[0] : cands[0], personal = cands.length >= 2 ? cands[1] : cands[0];
+  const top = gi => {
+    const gr = groups[gi]; if (!gr || !gr.length) return false;
+    if (!L[gr[0]].trim()) { L[gr[0]] = line; return true }
+    const blank = [...gr].reverse().find(i => !L[i].trim());
+    if (blank !== undefined) L.splice(blank, 1);
+    L.splice(gr[0], 0, line); return true;
+  };
+  let done = false;
+  if (it.sec === 'dispatches' || it.sec === 'bookings') {
+    const re = it.sec === 'dispatches' ? /^Dispatches\b/i : /^Bookings\b/i, i = L.findIndex(l => re.test(stripMark(l.trim())));
+    if (i >= 0) { done = true; L[i] = /^\s*(Dispatches|Bookings)\s*[-–:]?\s*$/i.test(L[i]) ? L[i].replace(/\s*[-–:]?\s*$/, '') + ' - ' + it.text : L[i].replace(/(\s+(?:#|X|x|₹))?\s*$/, ', ' + it.text + '$1') }
+    else { const w = work ?? personal; if (w !== undefined) { const nm = it.sec === 'dispatches' ? 'Dispatches' : 'Bookings'; it = { ...it, text: nm + ' - ' + it.text }; return voiceInsert(text, { ...it, sec: 'work' }) } }
+  } else if (it.sec === 'food') {
+    const i = L.findIndex(l => FOOD.test(l.trim()));
+    if (i >= 0) { done = true; if (i + 1 < L.length && !L[i + 1].trim()) L[i + 1] = line; else L.splice(i + 1, 0, line) }
+  } else {
+    const gi = it.sec === 'work' ? work : personal;
+    if (gi !== undefined) done = top(gi);
+  }
+  return done ? L.join('\n') : null;
+}
+let inboxUnsub = null, inboxWait = null;
+function inboxRef(){ const u = fbAuth && fbAuth.currentUser; return u ? firebase.firestore().collection('users').doc(u.uid).collection('push').doc('inbox') : null }
+async function applyInbox(items){
+  const ref = inboxRef(); if (!ref || !items) return;
+  for (const [id, it] of Object.entries(items).sort((a, b) => (a[1].at || 0) - (b[1].at || 0))) {
+    if (!it || !it.text || !it.day) continue;
+    if (it.day === key(cur) && document.activeElement === page) { inboxWait = items; continue }   /* wait until you stop typing */
+    let mine = false;
+    try { mine = await firebase.firestore().runTransaction(async tx => { const s = await tx.get(ref); const x = ((s.data() || {}).items || {})[id]; if (!x) return false; tx.update(ref, { ['items.' + id]: firebase.firestore.FieldValue.delete() }); return true }) } catch (e) { continue }
+    if (!mine) continue;
+    const [y, mo, d] = it.day.split('-').map(Number), dt = new Date(y, mo - 1, d);
+    const k = 'shani:d:' + it.day, before = S.get(k) ?? fill(dt);
+    let after = voiceInsert(before, it);
+    if (after === null) after = before + '\n' + it.text;   /* never lose what you said */
+    S.set(k, after);
+    if (it.day === key(cur) && !busy) load();
+    toast(`Siri added: ${it.text}`);
+  }
+}
+function startInbox(){
+  if (inboxUnsub) { inboxUnsub(); inboxUnsub = null }
+  const ref = inboxRef(); if (!ref) return;
+  inboxUnsub = ref.onSnapshot(s => { const it = (s.data() || {}).items; if (it && Object.keys(it).length) applyInbox(it) }, () => {});
+  voiceLabel();
+}
+page.addEventListener('blur', () => setTimeout(() => { if (inboxWait && document.activeElement !== page) { const w = inboxWait; inboxWait = null; applyInbox(w) } }, 400));
+async function voiceLabel(){
+  const u = fbAuth && fbAuth.currentUser; if (!u) { $('voiceBtn').textContent = 'Siri voice add (sign in first)'; return }
+  try { const s = await firebase.firestore().doc(`users/${u.uid}/push/voice`).get(); const d = s.data(); $('voiceBtn').dataset.on = d && !d.off ? '1' : ''; $('voiceBtn').textContent = !d ? 'Siri voice add: not set up yet' : d.off ? 'Siri voice add: Off (tap to switch on)' : 'Siri voice add: On ✓ (tap to switch off)' } catch (e) {}
+}
+$('voiceBtn').onclick = async () => {
+  const u = fbAuth && fbAuth.currentUser; if (!u) return;
+  const on = $('voiceBtn').dataset.on === '1';
+  try { await firebase.firestore().doc(`users/${u.uid}/push/voice`).set({ off: on, at: Date.now() }, { merge: true }); toast(on ? 'Siri voice add switched off. The shortcut can no longer add anything' : 'Siri voice add switched on'); voiceLabel() } catch (e) { toast('Couldn’t change it, try again') }
+};
 function startSync(uid){
   const col = firebase.firestore().collection('users').doc(uid).collection('shani');
   syncCol = {
@@ -1628,8 +1699,8 @@ function startSync(uid){
     fbAuth.onAuthStateChanged(u => {
       setAcct(u);
       if (unsub) { unsub(); unsub = null } syncCol = null; syncReady = false;
-      if (u) { const prev = S.get('shani:uid'); if (prev && prev !== u.uid) wipeLocal(); S.raw('shani:uid', u.uid); unlock(); if (prev !== u.uid) load(); startSync(u.uid); remLabel(); setTimeout(autoRem, 2500) }
-      else { setSync('off'); if (S.get('shani:uid')) wipeLocal(); lock(); load() }
+      if (u) { const prev = S.get('shani:uid'); if (prev && prev !== u.uid) wipeLocal(); S.raw('shani:uid', u.uid); unlock(); if (prev !== u.uid) load(); startSync(u.uid); startInbox(); remLabel(); setTimeout(autoRem, 2500) }
+      else { if (inboxUnsub) { inboxUnsub(); inboxUnsub = null } setSync('off'); if (S.get('shani:uid')) wipeLocal(); lock(); load() }
     });
   } catch (e) { setSync('off') }
 })();
