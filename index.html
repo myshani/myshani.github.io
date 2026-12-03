@@ -505,7 +505,9 @@ function sortTasks(){
   }
   return moved;
 }
-function resort(){ if (sortTasks()) { classify(); save(); if (typeof snap === 'function') snap() } }
+/* Sorting only runs after a task's mark changed, so lines you moved by hand stay exactly where you put them */
+let markDirty = false;
+function resort(){ if (!markDirty) return; markDirty = false; if (sortTasks()) { classify(); save(); if (typeof snap === 'function') snap() } }
 /* ===== Repeats: yearly (birthdays, anniversaries), monthly, weekly lines that drop into the personal block ===== */
 const WD = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const SEED_REP = [{ id: 'sip5', t: 'SIPs, credit card bills, reconciliations', k: 'm', d: 5 }];
@@ -566,7 +568,7 @@ $('repAdd').onclick = () => {
   const r = { id: Date.now().toString(36), t, k };
   if (k === 'y') { r.d = a; r.mo = +$('repB').value } else if (k === 'm') r.d = a; else r.wd = a;
   S.set('shani:rep', JSON.stringify([...reps(), r])); $('repText').value = ''; drawRep();
-  if (repDue(r, cur) && applyReps()) { classify(); sortTasks(); classify(); save() }
+  if (repDue(r, cur) && applyReps()) { classify(); save() }
   toast('Added: ' + repWhen(r));
 };
 function render(text){
@@ -595,8 +597,7 @@ function load(){
   let saved = S.get('shani:d:' + key(cur));
   if (saved !== null) { const w = withFast(saved, cur); if (w !== saved) { S.set('shani:d:' + key(cur), w); saved = w } }
   render(saved ?? fill(cur));
-  if (applyReps()) { classify(); sortTasks(); classify(); save() }
-  else if (saved !== null && sortTasks()) { classify(); save() }
+  if (applyReps()) { classify(); save() }
   label();
   scroller.scrollTop = 0;
   btns();
@@ -814,6 +815,7 @@ function notePending(){
   const ln = caretLine(); if (!ln || ln.classList.contains('dmi')) return;
   const m = markOf(ln.textContent.trim()) || '';
   if ((m === 'X' || m === '#') && (ln.dataset.pm || '') !== m) pendingMark = ln;
+  if ((ln.dataset.pm || '') !== m) markDirty = true;
   ln.dataset.pm = m;
 }
 function checkPending(force){
@@ -949,7 +951,7 @@ function dragEnd(){
   page.classList.remove('dragging'); d.kids.forEach(k => k.style.transform = ''); d.el.classList.remove('lift');
   if (d.to !== d.from) page.insertBefore(d.el, d.to > d.from ? d.kids[d.to].nextSibling : d.kids[d.to]);
   page.contentEditable = 'true';
-  if (d.to !== d.from) { classify(); save(); snap(); if (sortTasks()) { classify(); save() } }
+  if (d.to !== d.from) { classify(); save(); snap(); markDirty = false }
 }
 /* Hold a line and let go without moving: Select text · Delete line · Copy */
 const lm = document.createElement('div'); lm.className = 'linemenu'; lm.hidden = true;
@@ -1143,7 +1145,7 @@ page.addEventListener('pointerdown', e => {
   if (m === '₹') ln.textContent = t.replace(/^₹\s+/, '').replace(/\s+₹$/, '');
   else if (m === '#' || m === 'X') ln.textContent = t.replace(/^(#|X)(\s)/, '₹$2').replace(/(\s)(#|X|x)$/, '$1₹');
   else ln.textContent = t + ' ₹';
-  classify(); save(); snap(); updateBar();
+  classify(); save(); snap(); updateBar(); markDirty = true;
   if (document.activeElement !== page) resort();
 });
 
