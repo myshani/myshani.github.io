@@ -69,7 +69,8 @@ main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
 .page.dragging>div{transition:transform .16s cubic-bezier(.2,.8,.2,1)}
 .page>div.lift{transition:none!important;z-index:5;border-radius:10px;box-shadow:0 10px 28px var(--shade),0 0 0 2px var(--gold);background:var(--sheet)}
 .grip{position:absolute;width:18px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:14px;letter-spacing:-3px;cursor:grab;opacity:.55;z-index:4;user-select:none;touch-action:none}
-.lnm{touch-action:none;cursor:grab;font-size:19px}
+.lnm{touch-action:none;cursor:grab;width:18px!important;height:28px!important;font-size:12px!important;letter-spacing:-2px;background:transparent!important;box-shadow:none!important;color:var(--gold)!important;opacity:.75;padding:0}
+.lnm::before{content:'';position:absolute;inset:-8px -6px}
 .lnx{position:absolute;z-index:4;width:36px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:var(--soft);color:var(--ink);font-size:17px;font-weight:700;box-shadow:0 0 0 4px var(--card);-webkit-user-select:none;user-select:none}.lnx[hidden]{display:none}
 .linemenu{position:absolute;z-index:6;display:flex;gap:6px;padding:6px;background:var(--sheet);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 24px var(--shade)}.linemenu[hidden]{display:none}
 .linemenu button{height:42px;padding:0 14px;border-radius:10px;background:var(--soft);font-weight:600;font-size:15px;white-space:nowrap}.linemenu .del{color:var(--ink)}
@@ -860,7 +861,7 @@ $('barOk').addEventListener('click', () => { barShut = barLine; bar.hidden = tru
 const lnx = document.createElement('button'); lnx.className = 'lnx'; lnx.type = 'button'; lnx.textContent = '\u2715'; lnx.setAttribute('aria-label', 'Delete this line'); lnx.hidden = true; wrap.appendChild(lnx);
 let lnxEl = null;
 /* ↕ handle next to the ✕: press and drag it to move the line (holding on text stays normal iPhone text selection) */
-const lnm = document.createElement('button'); lnm.className = 'lnx lnm'; lnm.type = 'button'; lnm.textContent = '\u2195'; lnm.setAttribute('aria-label', 'Drag to move this line'); lnm.hidden = true; wrap.appendChild(lnm);
+const lnm = document.createElement('button'); lnm.className = 'lnx lnm'; lnm.type = 'button'; lnm.textContent = '\u22EE\u22EE'; lnm.setAttribute('aria-label', 'Drag to move this line'); lnm.hidden = true; wrap.appendChild(lnm);
 lnm.addEventListener('pointerdown', e => { e.preventDefault(); if (!lnxEl) return; try { lnm.setPointerCapture(e.pointerId) } catch (x) {} lnx.hidden = true; dragStart(lnxEl, e.clientY) });
 lnm.addEventListener('pointermove', e => { if (drag) { drag.y = e.clientY; const r = drag.el.getBoundingClientRect(), w = wrap.getBoundingClientRect(); lnm.style.top = (r.top - w.top + 2) + 'px' } });
 const lnmUp = () => { if (drag) { dragEnd(); lnm.hidden = lnx.hidden = true; lnxEl = null } };
@@ -870,8 +871,9 @@ function updateLnx(){
   if (drag) return;
   if (!ln || busy || !movable(ln) || !ln.textContent.trim() || document.activeElement !== page) { lnx.hidden = lnm.hidden = true; lnxEl = null; return }
   lnxEl = ln; const r = ln.getBoundingClientRect(), w = wrap.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(ln);
-  const tr = rg.getClientRects()[0] || r; lnx.style.top = (tr.top - w.top + (tr.height - 30) / 2) + 'px'; lnx.style.left = (r.right - w.left - 46) + 'px'; lnx.hidden = false;
-  lnm.style.top = lnx.style.top; lnm.style.left = (r.right - w.left - 90) + 'px'; lnm.hidden = false;
+  const tr = rg.getClientRects()[0] || r;
+  /* Slim ⋮⋮ handle in the left margin, outside the text, so long lines are never covered */
+  lnm.style.top = (tr.top - w.top + (tr.height - 28) / 2) + 'px'; lnm.style.left = Math.max(0, r.left - w.left - 17) + 'px'; lnm.hidden = false; lnx.hidden = true;
 }
 document.addEventListener('selectionchange', updateLnx);
 page.addEventListener('input', updateLnx); page.addEventListener('blur', () => setTimeout(updateLnx, 150));
