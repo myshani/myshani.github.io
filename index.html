@@ -1467,7 +1467,7 @@ const FBV = 'https://www.gstatic.com/firebasejs/10.12.5/';
 const loadJs = src => new Promise((ok, no) => { const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = no; document.head.appendChild(t) });
 let fbAuth = null, unsub = null;
 const lg = $('loginSheet');
-function wipeLocal(){ for (const k of S.keys()) S.del(k); stamps = {}; pendingKeys.clear() }
+function wipeLocal(){ for (const k of S.keys()) if (k !== 'shani:dev') S.del(k); stamps = {}; pendingKeys.clear() }
 function lock(msg){ document.querySelectorAll('.sheet.open').forEach(x => x.classList.remove('open')); document.documentElement.classList.add('locked'); $('loginHint').textContent = msg || ''; }
 function unlock(){ document.documentElement.classList.remove('locked'); lg.classList.remove('open') }
 function setAcct(u){ $('acctTxt').textContent = u ? 'Signed in as ' + u.email : 'Not signed in'; $('acctBtn').textContent = 'Sign out' }
@@ -1578,7 +1578,10 @@ async function remOn(ask){
     if (sub && S.get('shani:pushPub') && S.get('shani:pushPub') !== cfg.pub) { await sub.unsubscribe(); sub = null }
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(cfg.pub) });
     S.raw('shani:pushPub', cfg.pub); S.raw('shani:pushOn', '1');
-    await r.subs.set({ devices: { [devId()]: { sub: JSON.stringify(sub), ua: navigator.userAgent.slice(0, 140), at: Date.now() } } }, { merge: true });
+    /* One entry per phone/computer: drop any older entry for this same device so a reminder arrives once */
+    const upd = { [devId()]: { sub: JSON.stringify(sub), ua: navigator.userAgent.slice(0, 140), at: Date.now() } };
+    try { const curDevs = ((await r.subs.get()).data() || {}).devices || {}; for (const [id, d] of Object.entries(curDevs)) { if (id === devId()) continue; try { if (JSON.parse(d.sub).endpoint === sub.endpoint) upd[id] = firebase.firestore.FieldValue.delete() } catch (x) {} } } catch (x) {}
+    await r.subs.set({ devices: upd }, { merge: true });
     remLabel(); return true;
   } catch (e) { if (ask) toast('Couldn’t turn on reminders: ' + ((e && e.message) || 'try again')); return false }
 }

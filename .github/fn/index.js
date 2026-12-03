@@ -64,7 +64,9 @@ functions.http('remind', async (req, res) => {
     for (const r of await due(u.id, now)) {
       if (!(await claim(u.id, r.key))) continue;
       const payload = JSON.stringify({ title: `⏰ ${r.time}`, body: r.body, tag: r.key });
+      const seen = new Set();
       for (const [id, d] of Object.entries(devs)) {
+        let ep = ''; try { ep = JSON.parse(d.sub).endpoint } catch (x) {} if (seen.has(ep)) continue; seen.add(ep);
         try { await webpush.sendNotification(JSON.parse(d.sub), payload, { TTL: 3600, urgency: 'high' }); log.push(`sent ${r.time} → ${id}`) }
         catch (e) { log.push(`fail ${id} ${e.statusCode || e.message}`); if (e.statusCode === 404 || e.statusCode === 410) await subsRef.set({ devices: { [id]: admin.firestore.FieldValue.delete() } }, { merge: true }) }
       }
