@@ -1404,7 +1404,7 @@ async function seedDiaro(){
 }
 
 /* ===== Sync across devices (phone, laptop): private per-user store, local copy stays for instant opening ===== */
-const LOCAL_ONLY = k => k === 'shani:v' || k === 'shani:u' || k === 'shani:lastFull' || k === 'shani:later' || k === 'shani:uid' || k === 'shani:dev' || k === 'shani:pushPub' || k === 'shani:pushOn' || k.startsWith('shani:rev:');
+const LOCAL_ONLY = k => k === 'shani:v' || k === 'shani:u' || k === 'shani:lastFull' || k === 'shani:later' || k === 'shani:uid' || k === 'shani:dev' || k === 'shani:pushPub' || k === 'shani:pushOn' || k === 'shani:lastHidden' || k.startsWith('shani:rev:');
 let stamps = {}; try { stamps = JSON.parse(S.get('shani:u') || '{}') } catch(e) {}
 const saveStamps = () => S.raw('shani:u', JSON.stringify(stamps));
 let syncDb = null, syncCol = null, syncReady = false;
@@ -1633,6 +1633,20 @@ function startSync(uid){
     });
   } catch (e) { setSync('off') }
 })();
+/* Opening-speed log: each fresh open and each return to Shani is timed step by step (kept, last 40) */
+function speedLog(e){ try { const log = JSON.parse(S.get('shani:speedlog') || '[]'); log.push(e); S.set('shani:speedlog', JSON.stringify(log.slice(-40))) } catch (x) {} }
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  try {
+    const n = performance.getEntriesByType('navigation')[0] || {}, r = v => Math.round(v || 0);
+    const lh = +localStorage.getItem('shani:lastHidden') || 0;
+    speedLog({ k: 'open', t: Date.now(), away: lh ? Math.round((Date.now() - lh) / 60000) : -1, sw: r(n.workerStart), req: r(n.requestStart), resp: r(n.responseStart), html: r(n.responseEnd), dom: r(n.domInteractive), paint: r(performance.now()), ctl: !!(navigator.serviceWorker && navigator.serviceWorker.controller), type: n.type || '' });
+  } catch (x) {}
+}));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { try { localStorage.setItem('shani:lastHidden', Date.now()) } catch (x) {} return }
+  const t0 = performance.now(), lh = +localStorage.getItem('shani:lastHidden') || 0;
+  requestAnimationFrame(() => requestAnimationFrame(() => speedLog({ k: 'resume', t: Date.now(), away: lh ? Math.round((Date.now() - lh) / 60000) : -1, paint: Math.round(performance.now() - t0) })));
+});
 if ('serviceWorker' in navigator) {
   /* Auto-update: check for a new version on open, when the app comes back to the front, and every 10 min.
      When one arrives, Shani saves and reloads itself, but never while you are typing or have a panel open. */
