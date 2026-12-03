@@ -1135,18 +1135,11 @@ $('wordSheet').onclick = e => { if (e.target === $('wordSheet')) $('wordSheet').
 $('wordSave').onclick = () => { { const v = $('wordIn').value.trim().replace(/^I am\s*/i, ''); setHead(v ? 'I am ' + v : '', null) }; $('wordSheet').classList.remove('open') };
 $('wordIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('wordSave').onclick() });
 
-/* Tap a ring to mark done (₹) or undo it */
+/* The circles only SHOW the mark (₹, #, X typed in the text). Tapping them does nothing. */
 page.addEventListener('pointerdown', e => {
   const ln = e.target.closest && e.target.closest('#page > div');
   if (!ln || !ln.classList.contains('m') || e.clientX - ln.getBoundingClientRect().left > 36) return;
   e.preventDefault();
-  if (snapT) snap();
-  const t = ln.textContent.replace(/\s+$/, ''), m = markOf(t.trim());
-  if (m === '₹') ln.textContent = t.replace(/^₹\s+/, '').replace(/\s+₹$/, '');
-  else if (m === '#' || m === 'X') ln.textContent = t.replace(/^(#|X)(\s)/, '₹$2').replace(/(\s)(#|X|x)$/, '$1₹');
-  else ln.textContent = t + ' ₹';
-  classify(); save(); snap(); updateBar(); markDirty = true;
-  if (document.activeElement !== page) resort();
 });
 
 /* One-time update: IET section removed */
