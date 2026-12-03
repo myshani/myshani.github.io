@@ -87,12 +87,12 @@ functions.http('add', async (req, res) => {
   res.set('Content-Type', 'text/plain; charset=utf-8');
   try {
     const b = typeof req.body === 'object' && req.body ? req.body : {};
-    const k = String(b.k || req.query.k || ''), said = String(b.t || '').trim();
-    if (k.length < 20) return res.status(403).send('Shani: this shortcut has no valid key.');
+    const k = String(b.k || req.query.k || ''), uid = String(b.u || req.query.u || ''), said = String(b.t || '').trim();
+    if (k.length < 20 || !/^[A-Za-z0-9]{10,40}$/.test(uid)) return res.send('Shani: this shortcut has no valid link. Make a new one in Shani, Set up Siri.');
     const h = crypto.createHash('sha256').update(k).digest('hex');
-    const uid = (((await db.doc('config/voice').get()).data() || {}).keys || {})[h];
-    if (!uid) return res.status(403).send('Shani: this shortcut key is not valid any more.');
-    if ((((await db.doc(`users/${uid}/push/voice`).get()).data()) || {}).off) return res.status(403).send('Shani: voice add is switched off in the app.');
+    const v = (await db.doc(`users/${uid}/push/voice`).get()).data() || {};
+    if (!v.h || v.h.length !== 64 || !crypto.timingSafeEqual(Buffer.from(v.h), Buffer.from(h))) return res.send('Shani: this Siri link is not valid any more. Make a new one in Shani, Set up Siri.');
+    if (v.off) return res.send('Shani: voice add is switched off in the app.');
     if (!said) return res.send('I did not catch anything. Nothing was added.');
     const p = parse(said);
     const chosen = String(b.s || '').toLowerCase().trim();

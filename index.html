@@ -239,6 +239,7 @@ html.locked #loginSheet{display:flex!important}
   <button id="openReview">Fortnightly review</button>
   <button id="openRep">Repeats: birthdays, monthly items</button>
   <button id="remBtn">Turn on reminders</button>
+  <button id="siriSetup">Set up Siri (make my private link)</button>
   <button id="voiceBtn">Siri voice add: …</button>
   <button id="mfaBtn">Two-step sign-in (Google Authenticator)</button>
   <button id="editTpl">Edit Mon–Sat template</button>
@@ -283,6 +284,12 @@ html.locked #loginSheet{display:flex!important}
   <h2>Two-step sign-in</h2>
   <div id="mfaBody"></div>
   <div class="row" style="margin-top:6px"><button id="mfaClose">Close</button><button id="mfaGo" class="primary" hidden>Confirm</button></div>
+</div></div>
+<div class="sheet" id="siriSheet"><div class="panel">
+  <h2>Set up Siri</h2>
+  <p class="hint">Your private Siri link is copied. It can only add lines to Shani, never read them. Making a new link switches the old one off.</p>
+  <textarea id="siriLink" readonly rows="3" style="width:100%;font-size:12px"></textarea>
+  <div class="row" style="margin-top:6px"><button id="siriCopy">Copy again</button><button id="siriDone" class="primary">Done</button></div>
 </div></div>
 <div class="sheet" id="remAsk"><div class="panel">
   <h2>Turn on reminders?</h2>
@@ -1663,13 +1670,29 @@ function startInbox(){
 page.addEventListener('blur', () => setTimeout(() => { if (inboxWait && document.activeElement !== page) { const w = inboxWait; inboxWait = null; applyInbox(w) } }, 400));
 async function voiceLabel(){
   const u = fbAuth && fbAuth.currentUser; if (!u) { $('voiceBtn').textContent = 'Siri voice add (sign in first)'; return }
-  try { const s = await firebase.firestore().doc(`users/${u.uid}/push/voice`).get(); const d = s.data(); $('voiceBtn').dataset.on = d && !d.off ? '1' : ''; $('voiceBtn').textContent = !d ? 'Siri voice add: not set up yet' : d.off ? 'Siri voice add: Off (tap to switch on)' : 'Siri voice add: On ✓ (tap to switch off)' } catch (e) {}
+  try { const s = await firebase.firestore().doc(`users/${u.uid}/push/voice`).get(); const d = s.data(); $('voiceBtn').dataset.on = d && !d.off ? '1' : ''; $('voiceBtn').textContent = !d || !d.h ? 'Siri voice add: not set up yet' : d.off ? 'Siri voice add: Off (tap to switch on)' : 'Siri voice add: On ✓ (tap to switch off)' } catch (e) {}
 }
 $('voiceBtn').onclick = async () => {
   const u = fbAuth && fbAuth.currentUser; if (!u) return;
   const on = $('voiceBtn').dataset.on === '1';
   try { await firebase.firestore().doc(`users/${u.uid}/push/voice`).set({ off: on, at: Date.now() }, { merge: true }); toast(on ? 'Siri voice add switched off. The shortcut can no longer add anything' : 'Siri voice add switched on'); voiceLabel() } catch (e) { toast('Couldn’t change it, try again') }
 };
+
+const ADD_URL = 'https://asia-south1-shani-cbc4b.cloudfunctions.net/shani-add';
+async function copyTxt(t){ try { await navigator.clipboard.writeText(t); return true } catch (e) { const a = $('siriLink'); a.focus(); a.select(); try { return document.execCommand('copy') } catch (x) { return false } } }
+$('siriSetup').onclick = async () => {
+  const u = fbAuth && fbAuth.currentUser; if (!u) { toast('Sign in first'); return }
+  menu.classList.remove('open');
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  const k = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(k)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  try { await firebase.firestore().doc(`users/${u.uid}/push/voice`).set({ h, off: false, at: Date.now() }) } catch (e) { toast('Couldn’t set up, check internet'); return }
+  const link = `${ADD_URL}?u=${u.uid}&k=${k}`;
+  $('siriLink').value = link; $('siriSheet').classList.add('open');
+  toast(await copyTxt(link) ? 'Siri link copied' : 'Tap Copy again'); voiceLabel();
+};
+$('siriCopy').onclick = async () => toast(await copyTxt($('siriLink').value) ? 'Copied' : 'Select the text and copy it');
+$('siriDone').onclick = () => { $('siriLink').value = ''; $('siriSheet').classList.remove('open') };
 function startSync(uid){
   const col = firebase.firestore().collection('users').doc(uid).collection('shani');
   syncCol = {
