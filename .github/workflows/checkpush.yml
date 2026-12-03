@@ -1,5 +1,6 @@
-name: check push
+name: clean push duplicates
 on:
+  workflow_dispatch:
   push:
     paths: ['.github/workflows/checkpush.yml']
 jobs:
