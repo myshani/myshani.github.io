@@ -1,5 +1,5 @@
 /* Shani offline: app shell + Firebase scripts cached; page updates in the background */
-const C = 'shani-v33';
+const C = 'shani-v34';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js',
@@ -16,9 +16,10 @@ self.addEventListener('fetch', e => {
   if (e.request.mode === 'navigate' || (own && /(\/|index\.html)$/.test(u.pathname))) {
     e.respondWith(caches.open(C).then(async c => {
       const hit = await c.match('index.html');
-      const net = fetch(u.origin + u.pathname, { cache: 'no-cache' }).then(r => { if (r && r.ok) c.put('index.html', r.clone()); return r });
-      if (hit) { e.waitUntil(net.catch(() => {})); return hit }
-      return net;
+      const refresh = () => fetch(u.origin + u.pathname, { cache: 'no-cache' }).then(r => { if (r && r.ok) c.put('index.html', r.clone()); return r });
+      /* The saved copy goes out at once; the fresh copy is fetched 4 s later, so it never competes with opening */
+      if (hit) { e.waitUntil(new Promise(ok => setTimeout(ok, 4000)).then(refresh).catch(() => {})); return hit }
+      return refresh();
     }));
     return;
   }
