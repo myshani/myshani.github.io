@@ -1,6 +1,6 @@
 /* Shani offline: app shell + Firebase scripts cached; page updates in the background */
-const C = 'shani-v35';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+const V = 36, C = 'shani-v' + V;   /* V must match more.js?v= in index.html */
+const SHELL = ['./', 'index.html', 'more.js?v=' + V, 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js'];
@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   e.respondWith(caches.open(C).then(async c => {
-    const hit = await c.match(e.request, { ignoreSearch: own });
+    const hit = await c.match(e.request, { ignoreSearch: own && !u.searchParams.has('v') });
     const net = fetch(e.request).then(r => { if (r && (r.ok || r.type === 'opaque')) c.put(e.request, r.clone()); return r }).catch(() => hit);
     return hit || net;
   }));

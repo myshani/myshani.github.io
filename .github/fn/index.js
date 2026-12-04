@@ -4,8 +4,6 @@
 const functions = require('@google-cloud/functions-framework');
 const admin = require('firebase-admin');
 const webpush = require('web-push');
-const crypto = require('crypto');
-const { parse, sayDay, SEC, SEC_NAME } = require('./parse');
 admin.initializeApp();
 const db = admin.firestore();
 
@@ -27,13 +25,10 @@ async function vapidKeys() {
 
 async function due(uid, now) {
   const out = [];
-  const inbox = Object.values(((await db.doc(`users/${uid}/push/inbox`).get()).data() || {}).items || {});
   for (const dk of new Set([istKey(now - LATE), istKey(now)])) {
     const doc = await db.doc(`users/${uid}/shani/m_${dk.slice(0, 7)}`).get();
-    let text = doc.exists && doc.data().kv ? doc.data().kv['shani:d:' + dk] : null;
-    const extra = inbox.filter(i => i.day === dk && i.time).map(i => `${i.text} @ ${i.time}`);
-    if (typeof text !== 'string') text = '';
-    text += '\n' + extra.join('\n');
+    const text = doc.exists && doc.data().kv ? doc.data().kv['shani:d:' + dk] : null;
+    if (typeof text !== 'string') continue;
     const [y, mo, d] = dk.split('-').map(Number);
     for (const raw of text.split('\n')) {
       const line = raw.trim(), m = line.match(REM);
@@ -81,26 +76,3 @@ functions.http('remind', async (req, res) => {
   res.status(200).send(log.join('\n') || 'nothing due');
 });
 
-/* Voice add (Siri): add-only. The key can add a line; it can never read anything. */
-const SAY_SECS = 'Work, Personal, Food, Dispatches or Bookings';
-functions.http('add', async (req, res) => {
-  res.set('Content-Type', 'text/plain; charset=utf-8');
-  try {
-    const b = typeof req.body === 'object' && req.body ? req.body : {};
-    const k = String(b.k || req.query.k || ''), uid = String(b.u || req.query.u || ''), said = String(b.t || '').trim();
-    if (k.length < 20 || !/^[A-Za-z0-9]{10,40}$/.test(uid)) return res.send('Shani: this shortcut has no valid link. Make a new one in Shani, Set up Siri.');
-    const h = crypto.createHash('sha256').update(k).digest('hex');
-    const v = (await db.doc(`users/${uid}/push/voice`).get()).data() || {};
-    if (!v.h || v.h.length !== 64 || !crypto.timingSafeEqual(Buffer.from(v.h), Buffer.from(h))) return res.send('Shani: this Siri link is not valid any more. Make a new one in Shani, Set up Siri.');
-    if (v.off) return res.send('Shani: voice add is switched off in the app.');
-    if (!said) return res.send('I did not catch anything. Nothing was added.');
-    const p = parse(said);
-    const chosen = String(b.s || '').toLowerCase().trim();
-    if (chosen) p.sec = SEC[chosen] || SEC[chosen.replace(/s$/, '')] || null;
-    if (!p.text) return res.send('I did not catch the task. Nothing was added.');
-    if (!p.sec) return res.send(`Which section for: ${p.text}? ${SAY_SECS}.`);
-    const id = Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
-    await db.doc(`users/${uid}/push/inbox`).set({ items: { [id]: { text: p.text, sec: p.sec, day: p.day, time: p.time, said, at: Date.now() } } }, { merge: true });
-    res.send(`Added to ${SEC_NAME[p.sec]}, ${sayDay(p.day)}: ${p.text}${p.time ? `, with a reminder at ${p.time}` : ''}.`);
-  } catch (e) { console.error(e); res.status(500).send('Shani could not add that. Please try again.') }
-});

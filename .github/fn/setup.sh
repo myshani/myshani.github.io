@@ -22,7 +22,6 @@ echo "== every-minute timer"
 gcloud scheduler jobs delete shani-remind --location=$R -q 2>/dev/null || true
 gcloud scheduler jobs create http shani-remind --location=$R --schedule='* * * * *' --time-zone=Asia/Kolkata --uri="$URL" --http-method=POST --oidc-service-account-email=$SA --oidc-token-audience="$URL" --attempt-deadline=60s
 gcloud scheduler jobs run shani-remind --location=$R
-echo "== deploying voice add (add-only, 1-3 min)"
-gcloud functions deploy shani-add --gen2 --runtime=$RT --region=$R --source=. --entry-point=add --trigger-http --allow-unauthenticated --memory=256Mi --max-instances=2 --timeout=20s --service-account=$SA -q
-AURL=$(gcloud functions describe shani-add --gen2 --region=$R --format='value(serviceConfig.uri)')
-echo "== ALL_DONE $URL ADD=$AURL"
+# Siri voice add was removed; delete its old service if it is still there
+gcloud functions delete shani-add --gen2 --region=$R -q 2>/dev/null || true
+echo "== ALL_DONE $URL"
