@@ -1,0 +1,23 @@
+name: Speed log (temporary)
+on:
+  push:
+    paths: ['.github/scripts/speed.mjs', '.github/workflows/speed.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - working-directory: .github/scripts
+        run: npm init -y >/dev/null && npm install --no-audit --no-fund firebase-admin@12
+      - working-directory: .github/scripts
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: node speed.mjs
