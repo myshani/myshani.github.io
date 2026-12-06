@@ -875,6 +875,13 @@ function moveLineTo(target){
   for (const el of page.children) { if (el === ln) break; if (isSep(el.textContent)) sec++ }
   const seps = []; lines.forEach((l, i) => { if (isSep(l)) seps.push(i) });
   if (sec > seps.length) sec = Math.min(1, seps.length);
+  /* Sunday has one task box: the box just above the daily mandatory list (below Food and Quotes). Everything sent to a Sunday lands there. */
+  if (target.getDay() === 0 && seps.length >= 2) {
+    const bounds = [0, ...seps, lines.length], full = [];
+    for (let g = 0; g < bounds.length - 1; g++) full.push(lines.slice(bounds[g] + 1, bounds[g + 1]).some(l => l.trim() && !isSep(l)));
+    const dm = full.lastIndexOf(true);
+    if (dm >= 2) sec = dm - 1;
+  }
   const start = sec === 0 ? 1 : seps[sec - 1] + 1;
   const end = sec < seps.length ? seps[sec] : lines.length;
   let at = -1;
@@ -1186,7 +1193,7 @@ load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=36'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=37'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>

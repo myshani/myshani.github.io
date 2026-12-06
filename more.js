@@ -259,7 +259,7 @@ const saveStamps = () => S.raw('shani:u', JSON.stringify(stamps));
 let syncDb = null, syncCol = null, syncReady = false;
 const pendingKeys = new Set(); let pushTimer = null, pushing = false;
 const docFor = k => k.startsWith('shani:d:') ? 'm_' + k.slice(8, 15) : 'settings';
-function noteLocal(k){
+function trackLocal(k){
   if (LOCAL_ONLY(k) || !k.startsWith('shani:')) return;
   stamps[k] = Date.now(); saveStamps();
   pendingKeys.add(k); schedulePush();
@@ -556,4 +556,6 @@ document.addEventListener('keydown', e => { if ((e.key === '/' || ((e.metaKey ||
 
 
 /* Hand over the keys changed before this part arrived, then track changes directly */
-{ const q = window._nlq || []; window._nlq = null; window.noteLocal = noteLocal; q.forEach(noteLocal) }
+{ const q = window._nlq || []; window._nlq = null; window.noteLocal = trackLocal; q.forEach(trackLocal) }
+/* One-time: run a full sync on the next sign-in, so anything saved while part 2 failed to start (6 Dec) is sent */
+try { if (!localStorage.getItem('fx37')) { localStorage.setItem('fx37', '1'); S.raw('shani:lastFull', '0') } } catch (e) {}
