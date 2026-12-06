@@ -881,6 +881,14 @@ function moveLineTo(target){
     for (let g = 0; g < bounds.length - 1; g++) full.push(lines.slice(bounds[g] + 1, bounds[g + 1]).some(l => l.trim() && !isSep(l)));
     const dm = full.lastIndexOf(true);
     if (dm >= 2) sec = dm - 1;
+  } else if (cur.getDay() === 0 && target.getDay() !== 0 && seps.length >= 2) {
+    /* From a Sunday to a weekday: always the Personal box (the second task box below Dispatches/Bookings) */
+    const bounds = [0, ...seps, lines.length], grp = g => lines.slice(bounds[g] + 1, bounds[g + 1]);
+    const full = [], disp = [];
+    for (let g = 0; g < bounds.length - 1; g++) { full.push(grp(g).some(l => l.trim() && !isSep(l))); disp.push(grp(g).some(l => /^(Dispatches|Bookings)\b/i.test(stripMark(l.trim())))) }
+    const dm = full.lastIndexOf(true), dI = disp.indexOf(true);
+    const boxes = []; for (let g = (dI >= 0 ? dI + 1 : 1); g < dm; g++) boxes.push(g);
+    if (boxes.length) sec = boxes[1] ?? boxes[0];
   }
   const start = sec === 0 ? 1 : seps[sec - 1] + 1;
   const end = sec < seps.length ? seps[sec] : lines.length;
@@ -1193,7 +1201,7 @@ load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=37'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=38'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>
