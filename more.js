@@ -43,10 +43,10 @@ function parseDay0(text){
     others: filled.filter((_, i) => i !== dmI).flat()
   };
 }
-function periodEndFor(d){ const n = Math.floor(dayDiff(d, ANCHOR) / 14); return addDays(ANCHOR, n * 14) }
+function periodEndFor(d){ const n = Math.floor(dayDiff(d, ANCHOR) / 7); return addDays(ANCHOR, n * 7) }
 function analyze(end){
   const days = [];
-  for (let i = 13; i >= 0; i--) { const d = addDays(end, -i); const t = S.get('shani:d:' + key(d)); days.push({ d, p: t ? parseDay(t) : null }) }
+  for (let i = 6; i >= 0; i--) { const d = addDays(end, -i); const t = S.get('shani:d:' + key(d)); days.push({ d, p: t ? parseDay(t) : null }) }
   const written = days.filter(x => x.p);
   const scores = written.filter(x => x.p.score !== null).map(x => ({ d: x.d, s: x.p.score }));
   const avg = scores.length ? scores.reduce((a, b) => a + b.s, 0) / scores.length : null;
@@ -75,7 +75,7 @@ function analyze(end){
   const avoided = Object.values(tasks).filter(t => t.lastMark !== '₹' && (t.re + t.no >= 2 || dayDiff(end, t.first) >= 5))
     .map(t => ({ ...t, age: dayDiff(end, t.first) + 1, slips: t.re + t.no }))
     .sort((a, b) => b.slips - a.slips || b.age - a.age).slice(0, 5);
-  return { end, start: addDays(end, -13), days, written, scores, avg, habits, avoided, tDone, tRe, tNo, dispatchDays, iams: [...new Set(written.map(x => x.p.iam).filter(Boolean).map(w => w.length > 32 ? w.slice(0, 30) + '…' : w))] };
+  return { end, start: addDays(end, -6), days, written, scores, avg, habits, avoided, tDone, tRe, tNo, dispatchDays, iams: [...new Set(written.map(x => x.p.iam).filter(Boolean).map(w => w.length > 32 ? w.slice(0, 30) + '…' : w))] };
 }
 /* ===== Daily list habits: each line is matched to one of the template's habits by its main words.
    Numbers and anything in brackets are ignored ("Give back 6.5k" = Give back). ₹ = done, X (or anything else) = not done. ===== */
@@ -130,17 +130,17 @@ function reviewHTML(r, prev){
   const ptot = prev ? prev.habits.reduce((a, h) => a + h.n, 0) : 0, pdn = prev ? prev.habits.reduce((a, h) => a + h.done, 0) : 0;
   const strong = [...H].sort((a, b) => b.pct - a.pct || b.n - a.n)[0], weak = [...H].sort((a, b) => a.pct - b.pct || b.n - a.n)[0];
   const sum = [];
-  if (tot) sum.push(`You did <b>${P(dn / tot)}</b> of your daily list (${dn} of ${tot} ticks)` + (ptot ? `, ${dn / tot >= pdn / ptot ? 'up' : 'down'} from ${P(pdn / ptot)} last fortnight.` : '.'));
-  else sum.push('No ticked daily-list days in this fortnight yet.');
+  if (tot) sum.push(`You did <b>${P(dn / tot)}</b> of your daily list (${dn} of ${tot} ticks)` + (ptot ? `, ${dn / tot >= pdn / ptot ? 'up' : 'down'} from ${P(pdn / ptot)} last week.` : '.'));
+  else sum.push('No ticked daily-list days in this week yet.');
   if (strong && weak && strong !== weak) sum.push(`Best habit: <b>${esc(strong.name)}</b> (${strong.done} of ${strong.n} days). Weakest: <b>${esc(weak.name)}</b> (${weak.done} of ${weak.n} days).`);
   if (r.avg !== null) sum.push(`Average day score <b>${r.avg.toFixed(1)}/5</b>` + (prev && prev.avg !== null ? `, ${r.avg >= prev.avg ? 'up' : 'down'} from ${prev.avg.toFixed(1)}.` : '.'));
-  sum.push(`You wrote Shani on ${r.written.length} of 14 days.`);
+  sum.push(`You wrote Shani on ${r.written.length} of 7 days.`);
   const todo = [];
   const weakOnes = [...H].filter(h => h.pct < .6).sort((a, b) => a.pct - b.pct);
   weakOnes.slice(0, 2).forEach(h => todo.push(`Do <b>${esc(h.name)}</b> every day. It was done on only ${h.done} of ${h.n} days.`));
   if (r.avoided[0]) todo.push(`Finish or drop <b>${esc(r.avoided[0].name)}</b>. It has been open ${r.avoided[0].age} days and put off ${r.avoided[0].slips} times.`);
-  if (r.written.length < 10) todo.push(`Open Shani every day: only ${r.written.length} of 14 days were written.`);
-  if (!todo.length) todo.push('Great fortnight. Keep the same rhythm and push one more habit to every single day.');
+  if (r.written.length < 6) todo.push(`Open Shani every day: only ${r.written.length} of 7 days were written.`);
+  if (!todo.length) todo.push('Great week. Keep the same rhythm and push one more habit to every single day.');
   const lab = p => p >= .8 ? 'Strong' : p >= .6 ? 'OK' : 'Needs work';
   const sorted = [...H].sort((a, b) => a.pct - b.pct);
   const dayInit = r.days.map(x => '<span>' + 'SMTWTFS'[x.d.getDay()] + '</span>').join('');
@@ -154,13 +154,13 @@ function reviewHTML(r, prev){
   const weeks = weekRows(r.end).filter(w => w.pct !== null);
   return `
   <div class="rv-card rv-focus"><h3>In short</h3>${sum.map(x => `<p class="rv-p">${x}</p>`).join('')}</div>
-  <div class="rv-card rv-focus"><h3>What to do in the next 14 days</h3><ol>${todo.slice(0, 3).map(f => `<li>${f}</li>`).join('')}</ol></div>
+  <div class="rv-card rv-focus"><h3>What to do in the next 7 days</h3><ol>${todo.slice(0, 3).map(f => `<li>${f}</li>`).join('')}</ol></div>
   <div class="rv-card"><h3>Daily list, habit by habit</h3><p class="rv-muted" style="margin:0 0 6px">Weakest first. ✓ = done (₹), ✕ = not done (X), empty = not on that day's list.</p>
     ${H.length ? sorted.map(habRow).join('') : '<p class="rv-muted">No ticked daily-list days in this period yet.</p>'}</div>
   <div class="rv-card"><h3>Week by week</h3><p class="rv-muted" style="margin:0 0 6px">How much of your daily list you did each week (last 8 weeks).</p>
     ${weeks.length ? weeks.map(w => `<div class="wk"><span>Week of ${fmtD(w.start)}</span><div class="hb-bar"><i style="width:${P(w.pct)}"></i></div><b>${P(w.pct)}</b></div>`).join('') : '<p class="rv-muted">Not enough ticked days yet.</p>'}</div>
   <div class="rv-card"><h3>Tasks that keep slipping</h3>${r.avoided.length ? r.avoided.map(t => `<div class="rv-row"><span>${esc(t.name)}</span><span>open ${t.age} days · put off ${t.slips}×</span></div>`).join('') : '<p class="rv-muted">Nothing slipping. Every marked task was closed.</p>'}
-    <p class="rv-muted">Work and personal tasks this fortnight: ${r.tDone} done ₹ · ${r.tRe} needs re-work # · ${r.tNo} not started X.</p></div>
+    <p class="rv-muted">Work and personal tasks this week: ${r.tDone} done ₹ · ${r.tRe} needs re-work # · ${r.tNo} not started X.</p></div>
   <button class="rv-back2" onclick="document.getElementById('rvClose').click()">← Back to Shani</button>`;
 }
 function earliestDay(){
@@ -169,27 +169,42 @@ function earliestDay(){
 }
 function openReview(end){
   const sel = $('rvPick'), t = today();
-  const opts = [`<option value="now">As of today · ${fmtD(addDays(t, -13))} – ${fmtD(t)}</option>`];
-  let e = periodEndFor(t); if (e > t) e = addDays(e, -14);
+  const opts = [`<option value="now">As of today · ${fmtD(addDays(t, -6))} – ${fmtD(t)}</option>`];
+  let e = periodEndFor(t); if (e > t) e = addDays(e, -7);
   const first = earliestDay();
-  for (let n = 0; e >= first && n < 120; n++, e = addDays(e, -14)) opts.push(`<option value="${key(e)}">${fmtD(addDays(e, -13))} – ${fmtD(e)} ${e.getFullYear()}</option>`);
+  for (let n = 0; e >= first && n < 240; n++, e = addDays(e, -7)) opts.push(`<option value="${key(e)}">${fmtD(addDays(e, -6))} – ${fmtD(e)} ${e.getFullYear()}</option>`);
   sel.innerHTML = opts.join('');
   sel.value = end ? key(end) : 'now'; if (!sel.value) sel.value = 'now';
+  $('rvGot').hidden = !revDue;
   showReview();
   $('reviewSheet').classList.add('open');
 }
 function showReview(){
   const v = $('rvPick').value;
   let end; if (v === 'now') end = today(); else { const [y, m, d] = v.split('-').map(Number); end = new Date(y, m - 1, d) }
-  const r = analyze(end), prev = analyze(addDays(end, -14));
-  $('rvBody').innerHTML = reviewHTML(r, prev);
+  const r = analyze(end), prev = analyze(addDays(end, -7));
+  $('rvBody').innerHTML = reviewHTML(r, prev) + (revDue ? '<button class="rv-back2 rv-got" onclick="document.getElementById(\'rvGot\').click()">Got it ✓</button>' : '');
   $('rvBody').scrollTop = 0;
 }
 $('rvPick').onchange = showReview;
 $('openReview').onclick = () => { menu.classList.remove('open'); openReview() };
 $('rvClose').onclick = () => $('reviewSheet').classList.remove('open');
-/* On a review Sunday, open that fortnight's review once */
-{ const t = today(); if (dayDiff(t, ANCHOR) % 14 === 0 && !S.get('shani:rev:' + key(t))) { S.set('shani:rev:' + key(t), '1'); setTimeout(() => openReview(t), 300) } }
+/* Weekly review: opens by itself on the first open from Monday 6 AM, for the week that just ended (Mon–Sun).
+   It keeps opening until you tap Got it (that week only; Got it on one device counts on all). Starts Monday 14 Dec 2026. */
+let revDue = null;
+function weekDue(){
+  const n = new Date(), t = today(), mon = addDays(t, -((t.getDay() + 6) % 7));
+  if (t.getDay() === 1 && n.getHours() < 6) return null;
+  if (mon < new Date(2026, 11, 14)) return null;
+  return S.get('shani:wk:' + key(mon)) ? null : mon;
+}
+function autoReview(){
+  const mon = weekDue(); if (!mon || $('reviewSheet').classList.contains('open') || document.documentElement.classList.contains('locked')) return;
+  revDue = mon; openReview(addDays(mon, -1));
+}
+$('rvGot').onclick = () => { if (revDue) S.set('shani:wk:' + key(revDue), '1'); revDue = null; $('rvGot').hidden = true; $('reviewSheet').classList.remove('open'); toast('Weekly review done ✓') };
+setTimeout(autoReview, 300);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(autoReview, 300) });
 
 /* Import old diary entries (Diaro / Journal), one page per date */
 $('importFile').onclick = () => { menu.classList.remove('open'); $('importIn').click() };
