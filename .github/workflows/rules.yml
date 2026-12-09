@@ -1,4 +1,4 @@
-name: Read rules (temporary)
+name: Firestore rules (temporary)
 on:
   push:
     paths: ['.github/scripts/rules.mjs', '.github/workflows/rules.yml']
