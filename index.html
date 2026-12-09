@@ -237,6 +237,8 @@ html.locked #loginSheet{display:flex!important}
   <button id="goToday">Go to today</button>
   <button id="openSearch">Search</button>
   <button id="openReview">Weekly review</button>
+  <button id="helpBtn" hidden>How Shani works</button>
+  <button id="inviteBtn" hidden>Invite a friend</button>
   <button id="openRep">Repeats: birthdays, monthly items</button>
   <button id="remBtn">Turn on reminders</button>
   <button id="mfaBtn">Two-step sign-in (Google Authenticator)</button>
@@ -316,10 +318,22 @@ html.locked #loginSheet{display:flex!important}
   <div id="sRes" class="rv-body"></div>
 </div></div>
 <button class="backpill" id="backSearch" hidden>← Back to search results</button>
+<div class="sheet" id="inviteSheet"><div class="panel">
+  <h2>Invite a friend</h2>
+  <p class="hint">Each code lets a friend create their own Shani account. Their diary is private to them, and yours stays private to you. Remove a code to stop new sign-ups with it.</p>
+  <div id="invList"></div>
+  <div class="row" style="margin-top:8px"><button id="invClose">Close</button><button id="invNew" class="primary">New code</button></div>
+</div></div>
+<div class="sheet" id="welcomeSheet"><div class="panel">
+  <div id="wlBody"></div>
+  <div class="row" style="margin-top:10px"><button id="wlBack">Back</button><button id="wlNext" class="primary">Next</button></div>
+  <p class="hint" id="wlStep" style="text-align:center;margin:6px 0 0"></p>
+</div></div>
 <div class="sheet" id="loginSheet"><div class="panel">
   <div class="gate-logo"><img src="icon-192.png" alt=""><span>SHANI</span></div>
   <input type="email" id="lgEmail" autocomplete="username" placeholder="Email" aria-label="Email">
   <input type="password" id="lgPass" autocomplete="current-password" placeholder="Password" aria-label="Password">
+  <input id="lgInvite" hidden autocomplete="off" autocapitalize="characters" placeholder="Invite code (from your friend)" aria-label="Invite code">
   <div class="row" style="margin-top:6px"><button id="lgNew">Create account</button><button id="lgGo" class="primary">Sign in</button></div>
   <button id="lgForgot" style="text-align:center;background:none;height:40px">Forgot password</button>
   <div id="lgMfa" hidden>
@@ -397,7 +411,10 @@ const tplSun = () => S.get('shani:tplsun') ?? DEFAULT_SUN;
 /* Fast days (Delhi sunrise tithi): Ekadashi, Nirjala Ekadashi, Mahashivratri, 1 Dec 2026 – 31 Dec 2030 */
 const FASTS = {"2026-12-04":"EKADASHI","2026-12-20":"EKADASHI","2027-01-03":"EKADASHI","2027-01-19":"EKADASHI","2027-02-02":"EKADASHI","2027-02-17":"EKADASHI","2027-03-03":"EKADASHI","2027-03-06":"MAHASHIVRATRI","2027-03-18":"EKADASHI","2027-04-02":"EKADASHI","2027-04-17":"EKADASHI","2027-05-02":"EKADASHI","2027-05-16":"EKADASHI","2027-06-01":"EKADASHI","2027-06-14":"NIRJALA EKADASHI","2027-06-30":"EKADASHI","2027-07-14":"EKADASHI","2027-07-29":"EKADASHI","2027-08-12":"EKADASHI","2027-08-28":"EKADASHI","2027-09-11":"EKADASHI","2027-09-26":"EKADASHI","2027-10-11":"EKADASHI","2027-10-25":"EKADASHI","2027-11-10":"EKADASHI","2027-11-24":"EKADASHI","2027-12-09":"EKADASHI","2027-12-23":"EKADASHI","2028-01-08":"EKADASHI","2028-01-22":"EKADASHI","2028-02-07":"EKADASHI","2028-02-20":"EKADASHI","2028-02-23":"MAHASHIVRATRI","2028-03-07":"EKADASHI","2028-03-21":"EKADASHI","2028-04-05":"EKADASHI","2028-04-20":"EKADASHI","2028-05-05":"EKADASHI","2028-05-20":"EKADASHI","2028-06-03":"NIRJALA EKADASHI","2028-06-18":"EKADASHI","2028-07-02":"EKADASHI","2028-07-18":"EKADASHI","2028-08-01":"EKADASHI","2028-08-16":"EKADASHI","2028-08-30":"EKADASHI","2028-09-15":"EKADASHI","2028-09-29":"EKADASHI","2028-10-14":"EKADASHI","2028-10-28":"EKADASHI","2028-11-13":"EKADASHI","2028-11-27":"EKADASHI","2028-12-12":"EKADASHI","2028-12-27":"EKADASHI","2029-01-10":"EKADASHI","2029-01-26":"EKADASHI","2029-02-09":"EKADASHI","2029-02-11":"MAHASHIVRATRI","2029-02-25":"EKADASHI","2029-03-10":"EKADASHI","2029-03-26":"EKADASHI","2029-04-09":"EKADASHI","2029-04-25":"EKADASHI","2029-05-09":"EKADASHI","2029-05-24":"EKADASHI","2029-06-07":"EKADASHI","2029-06-22":"NIRJALA EKADASHI","2029-07-07":"EKADASHI","2029-07-21":"EKADASHI","2029-08-06":"EKADASHI","2029-08-20":"EKADASHI","2029-09-04":"EKADASHI","2029-09-18":"EKADASHI","2029-10-04":"EKADASHI","2029-10-17":"EKADASHI","2029-11-02":"EKADASHI","2029-11-16":"EKADASHI","2029-12-02":"EKADASHI","2029-12-16":"EKADASHI","2029-12-31":"EKADASHI","2030-01-15":"EKADASHI","2030-01-29":"EKADASHI","2030-02-14":"EKADASHI","2030-02-28":"EKADASHI","2030-03-02":"MAHASHIVRATRI","2030-03-15":"EKADASHI","2030-03-29":"EKADASHI","2030-04-14":"EKADASHI","2030-04-28":"EKADASHI","2030-05-14":"EKADASHI","2030-05-27":"EKADASHI","2030-06-12":"NIRJALA EKADASHI","2030-06-26":"EKADASHI","2030-07-11":"EKADASHI","2030-07-26":"EKADASHI","2030-08-09":"EKADASHI","2030-08-24":"EKADASHI","2030-09-08":"EKADASHI","2030-09-23":"EKADASHI","2030-10-07":"EKADASHI","2030-10-23":"EKADASHI","2030-11-05":"EKADASHI","2030-11-21":"EKADASHI","2030-12-05":"EKADASHI","2030-12-21":"EKADASHI"};
 const FOOD = /^2 PM - Midnight \(Food\)/;
+/* Friends' accounts use the simple page (Quotation, Work, Personal, Daily list): no food line, fasts or Dispatches */
+const simpleLayout = () => S.get('shani:layout') === 'simple';
 function withFast(text, d){
+  if (simpleLayout()) return text;
   const f = FASTS[key(d)]; if (!f) return text;
   const lines = text.split('\n'); const i = lines.findIndex(l => FOOD.test(l.trim()));
   if (i < 0 || lines[i].includes(f)) return text;
@@ -488,7 +505,7 @@ function sortTasks(){
   const has = gr => gr.some(el => el.textContent.trim() && !isSecT(el.textContent.trim()));
   const dmI = groups.map(has).lastIndexOf(true);
   const dI = groups.findIndex(gr => gr.some(el => /^(Dispatches|Bookings)\b/i.test(stripMark(el.textContent.trim()))));
-  const pick = dI >= 0 ? groups.slice(dI + 1, dmI) : (dmI >= 2 ? [groups[dmI - 1]] : []);
+  const pick = simpleLayout() ? (dmI >= 2 ? groups.slice(1, dmI) : []) : dI >= 0 ? groups.slice(dI + 1, dmI) : (dmI >= 2 ? [groups[dmI - 1]] : []);
   let moved = false;
   for (const gr of pick) {
     let run = [];
@@ -720,7 +737,7 @@ document.addEventListener('keydown', e => {
 
 function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 1800) }
 const menu = $('menu'), tplSheet = $('tplSheet');
-$('menuBtn').onclick = () => { if (typeof remLabel === 'function') { remLabel(); mfaLabel() } if (saveTimer) save(); $('resetDay').textContent = 'Reset this page to template'; menu.classList.add('open') };
+$('menuBtn').onclick = () => { $('helpBtn').hidden = !simpleLayout(); if (typeof remLabel === 'function') { remLabel(); mfaLabel(); ownerCheck() } if (saveTimer) save(); $('resetDay').textContent = 'Reset this page to template'; menu.classList.add('open') };
 $('closeMenu').onclick = () => menu.classList.remove('open');
 menu.onclick = e => { if (e.target === menu) menu.classList.remove('open') };
 tplSheet.onclick = e => { if (e.target === tplSheet) tplSheet.classList.remove('open') };
@@ -876,7 +893,9 @@ function moveLineTo(target){
   const seps = []; lines.forEach((l, i) => { if (isSep(l)) seps.push(i) });
   if (sec > seps.length) sec = Math.min(1, seps.length);
   /* Sunday has one task box: the box just above the daily mandatory list (below Food and Quotes). Everything sent to a Sunday lands there. */
-  if (target.getDay() === 0 && seps.length >= 2) {
+  /* (Friends' simple page has no special Sunday box: a task keeps its box) */
+  if (simpleLayout()) {}
+  else if (target.getDay() === 0 && seps.length >= 2) {
     const bounds = [0, ...seps, lines.length], full = [];
     for (let g = 0; g < bounds.length - 1; g++) full.push(lines.slice(bounds[g] + 1, bounds[g + 1]).some(l => l.trim() && !isSep(l)));
     const dm = full.lastIndexOf(true);
@@ -1201,7 +1220,7 @@ load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=39'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=40'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 /* Shani offline: app shell + Firebase scripts cached; page updates in the background */
-const V = 39, C = 'shani-v' + V;   /* V must match more.js?v= in index.html */
+const V = 40, C = 'shani-v' + V;   /* V must match more.js?v= in index.html */
 const SHELL = ['./', 'index.html', 'more.js?v=' + V, 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png',
   'https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js',

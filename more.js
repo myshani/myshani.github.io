@@ -35,7 +35,8 @@ function parseDay0(text){
   const filled = secs.map(s => s.filter(Boolean));
   let dmI = -1;
   const HABIT = /water|gym|yoga|exercise|steps|brush|oil|vipassana|spiritual|study|learning|give back|health|affirmation/i;
-  for (let i = filled.length - 1; i >= 0; i--) if (filled[i].filter(l => HABIT.test(l)).length >= 3) { dmI = i; break }
+  if (simpleLayout()) { for (let i = filled.length - 1; i >= 0; i--) if (filled[i].length) { dmI = i; break } }
+  else for (let i = filled.length - 1; i >= 0; i--) if (filled[i].filter(l => HABIT.test(l)).length >= 3) { dmI = i; break }
   return {
     score: head && /^[0-5]$/.test(head[3]) ? +head[3] : null,
     iam: head ? head[2].replace(/^I am\s*/i, '').trim() : '',
@@ -337,7 +338,8 @@ async function lgDo(create){
   const em = $('lgEmail').value.trim(), pw = $('lgPass').value;
   if (!fbAuth) { toast('Still connecting, try again in a moment'); return }
   if (!em || !pw) { toast('Enter email and password'); return }
-  try { create ? await fbAuth.createUserWithEmailAndPassword(em, pw) : await fbAuth.signInWithEmailAndPassword(em, pw); $('lgPass').value = ''; }
+  if (create) return signUp(em, pw);
+  try { await fbAuth.signInWithEmailAndPassword(em, pw); $('lgPass').value = ''; }
   catch (e) {
     if (e && e.code === 'auth/multi-factor-auth-required' && e.resolver) { mfaResolver = e.resolver; $('lgMfa').hidden = false; $('lgCode').value = ''; setTimeout(() => $('lgCode').focus(), 50); $('loginHint').textContent = ''; return }
     toast(fbErr(e));
@@ -539,7 +541,7 @@ function runSearch(){
   const virt = {};
   const addV = (d, line) => { if (saved.has(d) || d < from || d > to) return; (virt[d] = virt[d] || []).push(line) };
   const foodLine = (tpl().split('\n').find(l => FOOD.test(l.trim())) || '2 PM - Midnight (Food)').trim();
-  for (const [d, f] of Object.entries(FASTS)) addV(d, foodLine + ' · ' + f);
+  if (!simpleLayout()) for (const [d, f] of Object.entries(FASTS)) addV(d, foodLine + ' · ' + f);
   const rl = reps(), t0 = today(), endR = to < '9999' ? (() => { const [a, b, c] = to.split('-').map(Number); return new Date(a, b - 1, c) })() : addDays(t0, 365);
   if (rl.length) for (let d = t0; key(d) <= key(endR) && dayDiff(d, t0) <= 1100; d = addDays(d, 1)) for (const r of rl) if (repDue(r, d)) addV(key(d), r.t);
   const keys = [...new Set([...saved].filter(d => d >= from && d <= to).concat(Object.keys(virt)))].sort().reverse();
@@ -574,3 +576,80 @@ document.addEventListener('keydown', e => { if ((e.key === '/' || ((e.metaKey ||
 { const q = window._nlq || []; window._nlq = null; window.noteLocal = trackLocal; q.forEach(trackLocal) }
 /* One-time: run a full sync on the next sign-in, so anything saved while part 2 failed to start (6 Dec) is sent */
 try { if (!localStorage.getItem('fx37')) { localStorage.setItem('fx37', '1'); S.raw('shani:lastFull', '0') } } catch (e) {}
+
+/* ===== Friends: sign-up with an invite code, simple page, welcome pages ===== */
+async function signUp(em, pw){
+  const inv = $('lgInvite');
+  if (inv.hidden) { inv.hidden = false; inv.focus(); $('loginHint').textContent = 'Enter the invite code you were given, then tap Create account again.'; return }
+  const code = inv.value.trim().toUpperCase().replace(/\s+/g, '');
+  if (code.length < 6) { toast('Enter the invite code'); return }
+  let u;
+  try { u = (await fbAuth.createUserWithEmailAndPassword(em, pw)).user } catch (e) { toast(fbErr(e)); return }
+  try { await firebase.firestore().doc('members/' + u.uid).set({ code, at: Date.now() }) }
+  catch (e) { try { await u.delete() } catch (x) {} toast('That invite code isn’t valid. Ask your friend for a new one.'); return }
+  $('lgPass').value = ''; inv.value = ''; inv.hidden = true; $('loginHint').textContent = '';
+  S.raw('shani:uid', u.uid);
+  S.set('shani:layout', 'simple'); S.set('shani:rep', '[]');
+  setFriendTpl(['Drink 3 litres of water', 'Exercise 30 minutes', 'Read 10 pages']);
+  setTimeout(() => { if (unsub) { unsub(); unsub = null } startSync(u.uid); load(); openWelcome(true) }, 400);
+}
+function setFriendTpl(habits){
+  const t = `{date} || _/5\n——— Quotation ———\n\n————————————————\n——— Work ———\n\n\n————————————————\n——— Personal ———\n\n\n————————————————\n${habits.join('\n')}\n————————————————`;
+  S.set('shani:tpl', t); S.set('shani:tplsun', t);
+}
+const WL = [
+  ['Welcome to Shani', 'Shani is your daily diary and to-do list. Every day has its own page.<br><br>It saves by itself and syncs between your phone and laptop.<br><br>Swipe left or right (or tap the arrows) to change the day. Tap the date to open the calendar.'],
+  ['Your page', 'Each page has four boxes:<br><br><b>Quotation</b> · a line that inspires you<br><b>Work</b> · your work tasks<br><b>Personal</b> · your personal tasks<br><b>Daily list</b> · things you do every day<br><br>Just type, like in a notebook. The top line is the date; at the end you can give your day a score out of 5.'],
+  ['Marks', 'Type a mark at the end of a line:<br><br><b>₹</b> = done · the circle fills<br><b>X</b> = not done<br><b>#</b> = started, not finished<br><br>The circle on the left shows the mark. Finished tasks move down by themselves, open ones stay on top.'],
+  ['Moving, search, reminders', 'Put <b>X</b> or <b>#</b> on a task and Shani asks which day to send it to.<br><br>Hold <b>⋮⋮</b> on the left of a line to drag it up or down.<br><br>The search button finds any word on any day.<br><br>Write <b>@ 4:00 PM</b> at the end of a line for a reminder (turn reminders on in the menu).<br><br>Every Monday a short weekly review shows how your week went.'],
+  ['Your daily list', 'Write the things you want to do every day, one per line. 3 to 5 is a good start. You can change them any time from the menu (Edit template).<textarea id="wlHabits" rows="6" style="width:100%;margin-top:10px;font-size:16px"></textarea>']
+];
+let wlI = 0, wlFirst = false;
+function openWelcome(first){ wlFirst = !!first; wlI = 0; drawWelcome(); $('welcomeSheet').classList.add('open') }
+function drawWelcome(){
+  const [h, b] = WL[wlI];
+  $('wlBody').innerHTML = `<h2>${h}</h2><p class="hint" style="font-size:16px;line-height:1.55;color:var(--ink)">${b}</p>`;
+  if (wlI === WL.length - 1) { const tp = parseDay0(tpl().replace(/\{date\}/g, 'x')); $('wlHabits').value = tp.dm.join('\n') }
+  $('wlBack').style.visibility = wlI ? 'visible' : 'hidden';
+  $('wlNext').textContent = wlI === WL.length - 1 ? (wlFirst ? 'Start using Shani' : 'Save') : 'Next';
+  $('wlStep').textContent = `${wlI + 1} of ${WL.length}`;
+}
+$('wlBack').onclick = () => { if (wlI) { wlI--; drawWelcome() } };
+$('wlNext').onclick = () => {
+  if (wlI < WL.length - 1) { wlI++; drawWelcome(); return }
+  const hs = $('wlHabits').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12);
+  if (!hs.length) { toast('Write at least one thing for your daily list'); return }
+  setFriendTpl(hs);
+  /* today's page, if not written yet, picks up the new daily list */
+  const k = 'shani:d:' + key(today()), t = S.get(k); if (t !== null && parseDay0(t).others.every(l => !l)) S.del(k);
+  $('welcomeSheet').classList.remove('open'); if (key(cur) === key(today())) load(); else go(0, today()); toast('All set. Enjoy Shani');
+};
+$('helpBtn').onclick = () => { menu.classList.remove('open'); openWelcome(false) };
+/* Invite codes: only the owner's account can make or see them (checked by the database rules) */
+let isOwner = null;
+async function ownerCheck(){
+  if (isOwner !== null || !fbAuth || !fbAuth.currentUser) { $('inviteBtn').hidden = !isOwner; return }
+  try { await firebase.firestore().collection('invites').limit(1).get(); isOwner = true } catch (e) { isOwner = false }
+  $('inviteBtn').hidden = !isOwner;
+}
+async function drawInvites(){
+  const box = $('invList'); box.innerHTML = '<p class="hint">Loading…</p>';
+  try {
+    const snap = await firebase.firestore().collection('invites').get();
+    box.innerHTML = snap.empty ? '<p class="hint">No codes yet.</p>' : snap.docs.map(d => `<div class="rv-row"><b style="letter-spacing:2px">${esc(d.id)}</b><span><button data-c="${esc(d.id)}" class="invShare">Share</button> <button data-c="${esc(d.id)}" class="invDel">Remove</button></span></div>`).join('');
+    box.querySelectorAll('.invDel').forEach(b => b.onclick = async () => { await firebase.firestore().doc('invites/' + b.dataset.c).delete(); drawInvites() });
+    box.querySelectorAll('.invShare').forEach(b => b.onclick = () => shareInvite(b.dataset.c));
+  } catch (e) { box.innerHTML = '<p class="hint">Couldn’t load codes. Check internet.</p>' }
+}
+function shareInvite(code){
+  const msg = `Join me on Shani, my daily diary app: https://myshani.github.io\nTap "Create account", use your email and a password, and enter this invite code: ${code}`;
+  if (navigator.share) navigator.share({ text: msg }).catch(() => {});
+  else navigator.clipboard.writeText(msg).then(() => toast('Invite copied'), () => toast(code));
+}
+$('inviteBtn').onclick = () => { menu.classList.remove('open'); $('inviteSheet').classList.add('open'); drawInvites() };
+$('invClose').onclick = () => $('inviteSheet').classList.remove('open');
+$('invNew').onclick = async () => {
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = crypto.getRandomValues(new Uint8Array(8));
+  const code = [...r].map(x => A[x % A.length]).join('');
+  try { await firebase.firestore().doc('invites/' + code).set({ at: Date.now() }); drawInvites(); shareInvite(code) } catch (e) { toast('Couldn’t make a code, check internet') }
+};
