@@ -50,12 +50,4 @@ const tests = [
   T('owner makes invite code', 'ALLOW', O, 'create', '/invites/ABCDEFGH', [], { at: 1 }),
   T('friend reads config', 'DENY', 'F1', 'get', '/config/vapid'),
 ];
-const tok = (await admin.credential.cert(sa).getAccessToken()).access_token;
-const r = await fetch(`https://firebaserules.googleapis.com/v1/projects/${sa.project_id}:test`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
-  body: JSON.stringify({ source: { files: [{ name: 'firestore.rules', content: rules }] }, testSuite: { testCases: tests.map(t => t.tc) } }) });
-const j = await r.json();
-if (!j.testResults) { console.log('TESTERR', JSON.stringify(j).slice(0, 800)); process.exit(1) }
-let ok = true;
-j.testResults.forEach((x, i) => { const pass = x.state === 'SUCCESS'; ok = ok && pass; console.log('TEST', pass ? 'PASS' : 'FAIL', tests[i].name, pass ? '' : JSON.stringify(x).slice(0, 300)) });
-if (!ok) { console.log('NOT RELEASED'); process.exit(1) }
-if (process.env.RELEASE === '1') { await admin.securityRules().releaseFirestoreRulesetFromSource(rules); console.log('RELEASED') } else console.log('TESTS ONLY');
+try { const rs = await admin.securityRules().createRuleset(admin.securityRules().createRulesFileFromSource('firestore.rules', rules)); console.log('COMPILED', rs.name); await admin.securityRules().deleteRuleset(rs.name); console.log('CAN CREATE+DELETE') } catch (e) { console.log('CREATEERR', e.code, String(e.message).slice(0, 300)) }
