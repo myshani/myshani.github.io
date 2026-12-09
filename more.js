@@ -642,7 +642,16 @@ async function drawInvites(){
   } catch (e) { box.innerHTML = '<p class="hint">Couldn’t load codes. Check internet.</p>' }
 }
 function shareInvite(code){
-  const msg = `Join me on Shani, my daily diary app: https://myshani.github.io\nTap "Create account", use your email and a password, and enter this invite code: ${code}`;
+  const msg = `Join me on Shani, my daily diary and to-do app: https://myshani.github.io
+
+Your invite code: ${code}
+
+1. Open the link, type your email and a password, tap "Create account", enter the code, and tap "Create account" again.
+2. Add it to your home screen so it works like an app:
+   • iPhone: open the link in Safari → tap Share (square with arrow) → "Add to Home Screen" → Add.
+   • Android: open the link in Chrome → tap ⋮ (top right) → "Add to Home screen" or "Install app" → Install.
+
+Your diary is private: it's stored encrypted, and only your account can open it in Shani. Other users can't see it.`;
   if (navigator.share) navigator.share({ text: msg }).catch(() => {});
   else navigator.clipboard.writeText(msg).then(() => toast('Invite copied'), () => toast(code));
 }
