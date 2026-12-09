@@ -484,6 +484,7 @@ function updateHead(){
   const raw = m ? m[2].trim() : '', w = raw.replace(/^I am\s*/i, '');
   $('dWord').innerHTML = !raw ? 'I am <span class="blank">…………</span>' : /^I am\b/i.test(raw) ? esc(raw) : esc(raw);
   $('dWord').dataset.w = w;
+  $('dWord').style.display = simpleLayout() ? 'none' : '';   /* friends' accounts don't use the "I am" line */
   const sc = m && /^[0-5]$/.test(m[3]) ? +m[3] : 0;
   $('score').innerHTML = [1,2,3,4,5].map(n => `<button data-s="${n}" aria-label="Score ${n}" aria-pressed="${n <= sc}"><i class="${n <= sc ? 'on' : ''}"></i></button>`).join('');
 }
@@ -1220,7 +1221,7 @@ load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=41'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=42'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>
