@@ -1221,7 +1221,7 @@ load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=42'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=43'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>

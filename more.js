@@ -442,7 +442,7 @@ async function remOn(ask){
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(cfg.pub) });
     S.raw('shani:pushPub', cfg.pub); S.raw('shani:pushOn', '1');
     /* One entry per phone/computer: drop any older entry for this same device so a reminder arrives once */
-    const upd = { [devId()]: { sub: JSON.stringify(sub), ua: navigator.userAgent.slice(0, 140), at: Date.now() } };
+    const upd = { [devId()]: { sub: JSON.stringify(sub), ua: navigator.userAgent.slice(0, 140), at: Date.now(), tz: myTz() } };
     try { const curDevs = ((await r.subs.get()).data() || {}).devices || {}; for (const [id, d] of Object.entries(curDevs)) { if (id === devId()) continue; try { if (JSON.parse(d.sub).endpoint === sub.endpoint) upd[id] = firebase.firestore.FieldValue.delete() } catch (x) {} } } catch (x) {}
     await r.subs.set({ devices: upd }, { merge: true });
     remLabel(); return true;
@@ -662,3 +662,16 @@ $('invNew').onclick = async () => {
   const code = [...r].map(x => A[x % A.length]).join('');
   try { await firebase.firestore().doc('invites/' + code).set({ at: Date.now() }); drawInvites(); shareInvite(code) } catch (e) { toast('Couldn’t make a code, check internet') }
 };
+
+/* Time zone for reminders: each device tells the reminder service its current time zone, so "@ 4:00 PM" means 4 PM where that device is */
+function myTz(){ try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata' } catch (e) { return 'Asia/Kolkata' } }
+async function sendTz(){
+  try {
+    if (S.get('shani:pushOn') !== '1' || !fbAuth || !fbAuth.currentUser) return;
+    const tz = myTz(); if (localStorage.getItem('tzSent') === tz) return;
+    await firebase.firestore().doc(`users/${fbAuth.currentUser.uid}/push/subs`).set({ devices: { [devId()]: { tz } } }, { merge: true });
+    localStorage.setItem('tzSent', tz);
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sendTz() });
+setTimeout(sendTz, 6000);
