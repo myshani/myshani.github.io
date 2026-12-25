@@ -413,7 +413,13 @@ const FASTS = {"2026-12-04":"EKADASHI","2026-12-20":"EKADASHI","2027-01-03":"EKA
 const FOOD = /^2 PM - Midnight \(Food\)/;
 /* Friends' accounts use the simple page (Quotation, Work, Personal, Daily list): no food line, fasts or Dispatches */
 const simpleLayout = () => S.get('shani:layout') === 'simple';
-function withFast(text, d){
+/* 25–31 Dec 2026: goal note next to 10K steps (brackets, so habit tracking still sees "10K steps") */
+function withGoal(text, d){
+  const k = key(d); if (simpleLayout() || k < '2026-12-25' || k > '2026-12-31') return text;
+  return text.replace(/^(\s*10\s*k\s*steps\b)(?![^\n]*88 kg)/im, '$1 (Reach 88 kg by 31st December 2026)');
+}
+function withFast(text, d){ return withGoal(withFast0(text, d), d) }
+function withFast0(text, d){
   if (simpleLayout()) return text;
   const f = FASTS[key(d)]; if (!f) return text;
   const lines = text.split('\n'); const i = lines.findIndex(l => FOOD.test(l.trim()));
@@ -1221,7 +1227,7 @@ load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=43'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=44'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>
