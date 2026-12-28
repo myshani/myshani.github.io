@@ -50,7 +50,9 @@ function analyze(end){
   for (let i = 6; i >= 0; i--) { const d = addDays(end, -i); const t = S.get('shani:d:' + key(d)); days.push({ d, p: t ? parseDay(t) : null }) }
   const written = days.filter(x => x.p);
   const scores = written.filter(x => x.p.score !== null).map(x => ({ d: x.d, s: x.p.score }));
-  const avg = scores.length ? scores.reduce((a, b) => a + b.s, 0) / scores.length : null;
+  /* Average counts every day so far in the week: a day with no score (or not written) counts as 0/5 */
+  const sofar = days.filter(x => x.d <= today());
+  const avg = sofar.length ? sofar.reduce((a, x) => a + (x.p && x.p.score !== null ? x.p.score : 0), 0) / sofar.length : null;
   const hab = {};
   for (const x of written) {
     const st = dayHabits(x.d); if (!st) continue;   /* day where habits weren't ticked individually: not tracked */
