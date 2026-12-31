@@ -602,7 +602,7 @@ function label(){
 }
 function load(){
   let saved = S.get('shani:d:' + key(cur));
-  if (saved !== null) { const w = withFast(saved, cur); if (w !== saved) { S.set('shani:d:' + key(cur), w); saved = w } }
+  if (saved !== null) { let w = withFast(saved, cur); if (key(cur) >= key(today())) w = withDays(w, cur); if (w !== saved) { S.set('shani:d:' + key(cur), w); saved = w } }
   render(saved ?? fill(cur));
   if (applyReps()) { classify(); save() }
   label();
@@ -1236,7 +1236,7 @@ load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=48'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=49'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>
