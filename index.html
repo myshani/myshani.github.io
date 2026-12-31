@@ -31,17 +31,14 @@
   --done:#5fd08a;--rework:#f3b54a;--reRing:#ffffff;--none:#ff7a6a;--remind:#9fb0ff;--soft:#141932;--sheet:#0c0f1c;--shade:rgba(0,0,0,.65)}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overscroll-behavior-x:none}
-:root{--spring:cubic-bezier(.32,.72,0,1);--hh:calc(env(safe-area-inset-top) + 54px);--glass:color-mix(in srgb,var(--bg) 70%,transparent);--pglass:color-mix(in srgb,var(--sheet) 84%,transparent)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow:hidden;display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top) + 6px) max(10px,env(safe-area-inset-right)) 4px max(14px,env(safe-area-inset-left));position:absolute;top:0;left:0;right:0;z-index:4}
+header{display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top) + 6px) max(10px,env(safe-area-inset-right)) 4px max(14px,env(safe-area-inset-left));background:var(--bg)}
 .brand{padding:0 6px 0 0;height:44px;display:flex;align-items:center;gap:7px;color:var(--ink);margin-right:auto;min-width:0}
 .wordmark{font-family:"Orbitron","Eurostile",system-ui,sans-serif;font-weight:600;font-size:15px;letter-spacing:.18em;text-transform:uppercase;line-height:1;color:var(--ink)}
 .brand svg{width:38px;height:38px;margin:0 -3px}
 button{font:inherit;color:var(--ink);background:transparent;border:0;min-width:44px;height:44px;border-radius:22px;cursor:pointer}
-button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:focus-visible,.page:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 button:active{background:var(--soft)}
-header button,.searchbtn,.panel button,.movebar button,.linemenu button{transition:transform .3s var(--spring)}
-header button:active,.searchbtn:active,.panel button:active,.movebar button:active,.linemenu button:active{transform:scale(.96)}
 .arrow{font-size:26px;line-height:1;color:var(--mute)}
 .ic svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .ic:disabled svg{stroke:var(--ring)}
@@ -50,20 +47,11 @@ header button:active,.searchbtn:active,.panel button:active,.movebar button:acti
 .when{position:relative;padding:0 12px;font-size:15px;font-weight:600;white-space:nowrap}
 .when input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
 .when.today{color:var(--gold)}
-/* Days sit side by side in one native sideways scroller: the phone itself moves them, so a swipe runs at the screen's full rate */
-main{flex:1;min-height:0;position:relative;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none}
-main::-webkit-scrollbar{display:none}
-.slot{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
-.day{position:absolute;top:0;bottom:0;left:0;width:100%;contain:layout paint;background:var(--bg);--dh:calc(var(--hh) + 104px)}
-.scroll{position:absolute;inset:0;z-index:0;overflow-x:hidden;overflow-y:auto;padding-top:var(--dh);scroll-padding-top:calc(var(--dh) + 6px)}
-.ghost{pointer-events:none}.ghost .scroll{overflow:hidden}
-/* Glass: clear at the top of the page, frosted once lines run beneath it */
-.topglass{position:absolute;top:0;left:0;right:0;z-index:4;padding-top:var(--hh)}
-.topglass::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--bg);background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 .5px 0 var(--line);opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
-.under>.topglass::before{opacity:1;visibility:visible}
-.wrap{min-height:100%;transform:translateZ(0)}
+main{flex:1;overflow:hidden;position:relative;touch-action:pan-y}
+.scroll{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;position:relative}
+.wrap{min-height:100%;will-change:transform,opacity;backface-visibility:hidden;transform:translateZ(0)}
 .dayhead,.page,header{width:100%;max-width:640px;margin-left:auto;margin-right:auto}
-.dayhead{display:flex;align-items:center;gap:14px;padding:6px 22px 8px;flex:none}
+.dayhead{display:flex;align-items:center;gap:14px;padding:6px 22px 8px;background:var(--bg);flex:none}
 .ringdate{position:relative;width:92px;height:72px;flex:none}
 .ringdate svg{position:absolute;inset:0;width:100%;height:100%}
 .ringdate span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:800;letter-spacing:-1px}
@@ -121,22 +109,17 @@ main::-webkit-scrollbar{display:none}
 .movebar .cal{flex:1.2}
 @media(max-width:430px){.movebar .ml{display:none}}
 .movebar input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
-.sheet{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;z-index:5;transition:display .3s allow-discrete}
-.sheet.open{display:flex}.sheet:not(.open){pointer-events:none}
-.sheet::before{content:'';position:absolute;inset:0;background:var(--shade);opacity:0;transition:opacity .25s ease}
-.sheet.open::before{opacity:1}
-.sheet>.panel{position:relative;--from:translateY(100%);transform:var(--from);transition:transform .3s var(--spring)}
-#wordSheet>.panel,#searchSheet>.panel{--from:translateY(36px);opacity:0;transition:transform .3s var(--spring),opacity .18s ease}
-.sheet.open>.panel{transform:none;opacity:1!important;transition-duration:.42s,.18s}
-@starting-style{.sheet.open::before{opacity:0}.sheet.open>.panel{transform:var(--from)}#wordSheet.open>.panel,#searchSheet.open>.panel{opacity:0!important}}
-.panel{width:min(560px,100%);background:var(--sheet);background:var(--pglass);-webkit-backdrop-filter:saturate(180%) blur(26px);backdrop-filter:saturate(180%) blur(26px);border-radius:18px 18px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;max-height:92vh}
+.slide{transition:transform .14s cubic-bezier(.2,.8,.2,1),opacity .14s ease-out}
+.sheet{position:fixed;inset:0;background:var(--shade);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.open{display:flex}
+.panel{width:min(560px,100%);background:var(--sheet);border-radius:18px 18px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px;max-height:92vh}
 .panel h2{font-size:15px;color:var(--mute);font-weight:600;margin:4px 6px 6px}
 .panel button{text-align:left;padding:0 14px;border-radius:12px;background:var(--soft);height:48px}
 .panel .danger{color:var(--none)}
 html.locked body>*:not(#loginSheet):not(#toast){display:none!important}
 html.locked #loginSheet{display:flex!important}
-#loginSheet{background:var(--bg);align-items:center;z-index:50;transition:none}#loginSheet::before{display:none}
-#loginSheet>.panel{transform:none;transition:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:18px;background:transparent;max-width:420px;padding:24px 20px;gap:10px}
+#loginSheet{background:var(--bg);align-items:center;z-index:50}
+#loginSheet .panel{border-radius:18px;background:transparent;max-width:420px;padding:24px 20px;gap:10px}
 .gate-logo{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:14px}
 .gate-logo img{width:96px;height:96px;border-radius:22px}
 .gate-logo span{font-family:Orbitron,system-ui,sans-serif;font-weight:700;font-size:26px;letter-spacing:.18em;color:var(--ink)}
@@ -208,11 +191,7 @@ html.locked #loginSheet{display:flex!important}
 .wk{display:grid;grid-template-columns:112px 1fr 44px;align-items:center;gap:8px;font-size:14px;padding:2px 0}.wk b{text-align:right}
 .rv-back2{margin:4px 0 8px;height:52px;border-radius:14px;font-weight:700;text-align:center}
 .rv-hab{padding:6px 0}.rv-bar{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin:2px 0}.rv-bar i{display:block;height:100%;border-radius:3px}
-.movebar,.linemenu,.alarm{background:var(--pglass);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
-.movebar:not([hidden]),.linemenu:not([hidden]){animation:pop .24s var(--spring)}.alarm:not([hidden]){animation:dropin .42s var(--spring)}
-@keyframes pop{from{opacity:0;transform:translateY(-6px) scale(.97)}}@keyframes dropin{from{opacity:0;transform:translateY(-120%)}}
-@media (prefers-reduced-transparency:reduce){.topglass::before,.panel,.movebar,.linemenu,.alarm{-webkit-backdrop-filter:none;backdrop-filter:none}.topglass::before{background:var(--bg)}.panel,.movebar,.linemenu,.alarm{background:var(--sheet)}}
-@media (prefers-reduced-motion:reduce){.sheet,.sheet::before,.sheet>.panel,button{transition:none!important}.movebar,.linemenu,.alarm{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.slide{transition:none}}
 </style>
 </head>
 <body>
@@ -228,7 +207,7 @@ html.locked #loginSheet{display:flex!important}
   <button class="arrow" id="next" aria-label="Next day">›</button>
   <button id="menuBtn" aria-label="Menu">•••</button>
 </header>
-<main id="main"><div class="day" id="liveDay"><div class="topglass" id="topGlass"><div class="dayhead">
+<div class="dayhead">
   <div class="ringdate" id="ringDate" role="button" tabindex="0" aria-label="Go to today"><svg viewBox="0 0 92 72" aria-hidden="true"><ellipse cx="46" cy="36" rx="44" ry="11" transform="rotate(-14 46 36)" fill="none" stroke="var(--gold)" stroke-width="2"/></svg><span id="dNum"></span></div>
   <div>
     <div class="dh-wk" id="dWk"></div>
@@ -237,7 +216,8 @@ html.locked #loginSheet{display:flex!important}
     <div class="score" id="score" role="group" aria-label="Score out of 5"></div>
   </div>
   <button class="searchbtn" id="searchBtn" aria-label="Search all days"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
-</div></div><div class="scroll" id="scroll"><div class="movebar" id="movebar" hidden>
+</div>
+<main id="main"><div class="scroll" id="scroll"><div class="movebar" id="movebar" hidden>
   <div class="mb-row" id="barRow" hidden><button class="mb-next" id="barNext"></button><button class="mb-ok" id="barOk" aria-label="OK, close">✓ OK</button></div>
   <span class="ml">Pick a date</span>
   <button data-n="1"><b></b><small></small></button>
@@ -246,7 +226,7 @@ html.locked #loginSheet{display:flex!important}
   <button class="cal" id="calBtn"><b>Calendar</b><small>any date</small></button>
 </div><div class="wrap" id="wrap">
 <div class="page" id="page" contenteditable="true" spellcheck="false" autocapitalize="sentences"></div>
-</div></div></div></main>
+</div></div></main>
 
 
 <div class="sheet" id="menu"><div class="panel">
@@ -465,12 +445,12 @@ function remTime(t, d){
   let h = +m[1] % 12; if (m[3].toUpperCase() === 'PM') h += 12;
   const x = new Date(d); x.setHours(h, +m[2], 0, 0); return x;
 }
-const remPast = (t, d = cur) => { const x = remTime(t, d); return x && x <= new Date() };
+const remPast = t => { const x = remTime(t, cur); return x && x <= new Date() };
 const HEAD = /^(\d{1,2}(?:st|nd|rd|th)\s+\w{3}\s+\d{4},\s*\w+)\s*(.*?)\s*\|\|\s*(\S*?)\s*\/\s*5\s*$/;
 const isRuleT = t => /^[—–\-_=]{4,}$/.test(t);
 const isSecT = t => /^[—–\-_]{3,}.*\S.*[—–\-_]{3,}$/.test(t);
-function classify(pg = page, day = cur){
-  const els = [...pg.children];
+function classify(){
+  const els = [...page.children];
   const groups = []; let g = [];
   els.forEach((el, i) => {
     const t = el.textContent.trim();
@@ -482,7 +462,7 @@ function classify(pg = page, day = cur){
     if (isSecT(t)) { if (g.length) groups.push(g); g = []; c.push('sec'); el.dataset.label = t.replace(/[—–\-_]/g, '').trim() }
     else {
       const m = markOf(t);
-      if (REM.test(t)) c.push('m', 'remind', remPast(t, day) ? 'past' : '');
+      if (REM.test(t)) c.push('m', 'remind', remPast(t) ? 'past' : '');
       else if (m === '₹') c.push('m', 'done'); else if (m === '#') c.push('m', 'rework'); else if (m === 'X') c.push('m', 'none');
     }
     el.className = c.filter(Boolean).join(' ');
@@ -498,15 +478,15 @@ function classify(pg = page, day = cur){
     if (items.length > 2) items[0].dataset.count = `${done} of ${items.length}`;
   }
   for (const gr of groups) { gr[0].classList.add('ct'); gr[gr.length - 1].classList.add('cb') }
-  if (pg === page) updateHead();
+  updateHead();
 }
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-function headMatch(pg = page){ const f = pg.firstElementChild; return f && f.className === 'hd' ? f.textContent.trim().match(HEAD) : null }
-function updateHead(pg = page, day = cur, $ = id => document.getElementById(id)){
-  $('dNum').textContent = day.getDate();
-  $('dWk').textContent = DAY[day.getDay()];
-  $('dMon').textContent = `${MONTHS[day.getMonth()]} ${day.getFullYear()}`;
-  const m = headMatch(pg);
+function headMatch(){ const f = page.firstElementChild; return f && f.className === 'hd' ? f.textContent.trim().match(HEAD) : null }
+function updateHead(){
+  $('dNum').textContent = cur.getDate();
+  $('dWk').textContent = DAY[cur.getDay()];
+  $('dMon').textContent = `${MONTHS[cur.getMonth()]} ${cur.getFullYear()}`;
+  const m = headMatch();
   const raw = m ? m[2].trim() : '', w = raw.replace(/^I am\s*/i, '');
   $('dWord').innerHTML = !raw ? 'I am <span class="blank">…………</span>' : /^I am\b/i.test(raw) ? esc(raw) : esc(raw);
   $('dWord').dataset.w = w;
@@ -562,14 +542,13 @@ function repDue(r, d){
   return false;
 }
 const repWhen = r => r.k === 'y' ? `${r.d} ${MON[r.mo]} · yearly` : r.k === 'm' ? `${r.d}${ord(r.d)} · monthly` : `${WD[r.wd].slice(0,3)} · weekly`;
-/* dry = only show them (a neighbouring day being drawn for the swipe); nothing is stored until that day is opened */
-function applyReps(pg = page, day = cur, dry = false){
-  if (key(day) < key(today())) return false;            /* never change past days */
-  const due = reps().filter(r => repDue(r, day)); if (!due.length) return false;
-  const dk = key(day); let done = {}; try { done = JSON.parse(S.get('shani:repa') || '{}') } catch (e) {}
+function applyReps(){
+  if (key(cur) < key(today())) return false;            /* never change past days */
+  const due = reps().filter(r => repDue(r, cur)); if (!due.length) return false;
+  const dk = key(cur); let done = {}; try { done = JSON.parse(S.get('shani:repa') || '{}') } catch (e) {}
   const have = done[dk] || [];
   const todo = due.filter(r => !have.includes(r.id)); if (!todo.length) return false;
-  const els = [...pg.children]; const groups = []; let g = [];
+  const els = [...page.children]; const groups = []; let g = [];
   els.forEach((el, i) => { const t = el.textContent.trim(); if (i === 0 && HEAD.test(t)) return; if (isRuleT(t)) { groups.push(g); g = []; return } g.push(el) });
   if (g.length) groups.push(g);
   const has = gr => gr.some(el => el.textContent.trim() && !isSecT(el.textContent.trim()));
@@ -585,7 +564,6 @@ function applyReps(pg = page, day = cur, dry = false){
     else { const d = document.createElement('div'); d.textContent = r.t; const last = gr.length ? gr[gr.length - 1] : null; if (last) last.after(d); else continue }
     added = true;
   }
-  if (dry) return added;
   done[dk] = have;
   const cut = key(addDays(today(), -45)); for (const k of Object.keys(done)) if (k < cut) delete done[k];
   S.set('shani:repa', JSON.stringify(done));
@@ -621,122 +599,31 @@ function load(){
   label();
   scroller.scrollTop = 0;
   btns();
-  seat();
 }
 
 let busy = false;
 let fromSearch = false;
-/* ===== The strip of days: 401 places side by side (200 days each way, then it is re-centred while nothing moves). The day you write on sits in one of them; its neighbours are ready-drawn copies. */
-const SLOTS = 401, MID = 200, liveDay = $('liveDay'), topGlass = $('topGlass');
-main.insertAdjacentHTML('afterbegin', '<i class="slot"></i>'.repeat(SLOTS));
-let base = cur, live = MID, mw = 0, mcw = 0, over = null, restT = 0, anims = [];
-const dateAt = i => addDays(base, i - MID), slotOf = d => Math.round((d - base) / 864e5) + MID;
-const still = matchMedia('(prefers-reduced-motion:reduce)');
-function place(){ mcw = main.clientWidth; if (!mcw) return; mw = main.getBoundingClientRect().width; liveDay.style.left = live * 100 + '%'; main.scrollTo({ left: live * mw, behavior: 'instant' }) }
-function headroom(){ const h = topGlass.offsetHeight; if (h) liveDay.style.setProperty('--dh', h + 'px') }
-/* Keep the strip lined up with the open day (also when the date changes at midnight or a sync redraws the page) */
-function seat(){ const i = slotOf(cur); if (i !== live || i < 0 || i >= SLOTS) { base = cur; live = MID; over = null; place() } soon() }
-const ghosts = [];
-function ghost(){
-  const el = liveDay.cloneNode(true); el.removeAttribute('id'); el.className = 'day ghost'; el.inert = true; el.setAttribute('aria-hidden', 'true');
-  el.querySelectorAll('.movebar,.lnx,.linemenu,.grip').forEach(x => x.remove());
-  const pg = el.querySelector('.page'); pg.removeAttribute('contenteditable'); pg.innerHTML = '';
-  el.querySelectorAll('[id]').forEach(x => { x.dataset.id = x.id; x.removeAttribute('id') });
-  main.append(el); const g = { el, pg, i: -9, sig: '' }; ghosts.push(g); return g;
-}
-function draw(g, i, d){
-  if (g.i !== i) { g.i = i; g.el.style.left = i * 100 + '%'; g.el.querySelector('.scroll').scrollTop = 0; g.el.classList.remove('under') }
-  const k = key(d), saved = S.get('shani:d:' + k), text = saved === null ? fill(d) : withFast(saved, d);
-  const sig = [k, text, S.get('shani:layout'), S.get('shani:rep'), S.get('shani:repa')].join('\u0001');
-  if (g.sig === sig) return; g.sig = sig;
-  g.pg.innerHTML = text.split('\n').map(l => `<div>${l ? esc(l) : '<br>'}</div>`).join('');
-  applyReps(g.pg, d, true); classify(g.pg, d); updateHead(g.pg, d, id => g.el.querySelector(`[data-id="${id}"]`));
-  const h = g.el.querySelector('.topglass').offsetHeight; if (h) g.el.style.setProperty('--dh', h + 'px');
-}
-/* Draw the days around place c (the one on screen). Unchanged ones are left alone. */
-function dress(r = 2, c = -1){
-  if (!mcw) return;
-  if (c < 0) c = Math.max(0, Math.min(SLOTS - 1, Math.round(main.scrollLeft / mw)));
-  const want = c === live ? [] : [c]; for (let n = 1; n <= r; n++) for (const i of [c + n, c - n]) if (i >= 0 && i < SLOTS && i !== live) want.push(i);
-  for (const i of want) {
-    const g = ghosts.find(x => x.i === i) || (ghosts.length < 5 ? ghost() : ghosts.filter(x => !want.includes(x.i)).sort((a, b) => Math.abs(b.i - c) - Math.abs(a.i - c))[0]);
-    if (g) draw(g, i, over && over.i === i ? over.d : dateAt(i));
-  }
-  for (const g of ghosts) if (g.i === live) { g.i = -9; g.el.style.left = '-200%' }
-}
-let soonT = 0;
-const soon = () => { if (!soonT) soonT = setTimeout(() => { soonT = 0; dress() }, 60) };
-/* Close the open day properly, then open another one in place number i */
-function turn(next, i){
-  const was = cur;
-  busy = true;
-  page.blur(); bar.hidden = true; barLine = null;
-  cur = next; live = i; liveDay.style.left = i * 100 + '%';
-  load();
-  liveDay.classList.remove('under');
-  busy = false;
-  return was;
-}
-function leave(){
+function go(delta, target){
+  if (busy) return;
   if (!fromSearch) $('backSearch').hidden = true;
   checkPending(true);
   if (snapT) snap();
-}
-/* Arrows, keys, calendar, search: the new day is there at once and slides in */
-function go(delta, target){
-  if (busy) return;
-  leave();
   const next = target || addDays(cur, delta);
-  if (key(next) === key(cur)) return;
-  const dir = delta || (next > cur ? 1 : -1), top = scroller.scrollTop, was = cur;
-  let i = slotOf(next); const jump = Math.abs(i - live) !== 1 || i < 3 || i > SLOTS - 4;
-  if (jump) { base = next; i = MID }
-  over = jump ? { i: i - dir, d: was } : null;
-  turn(next, i);
-  place(); dress(1);
-  const g = ghosts.find(x => x.i === i - dir);
-  if (g && top) { g.el.querySelector('.scroll').scrollTop = top; g.el.classList.add('under') }
-  anims.forEach(a => a.cancel()); anims = [];
-  if (!still.matches && mcw) anims = [liveDay, g && g.el].filter(Boolean).map(el => el.animate([{ transform: `translate3d(${dir * 100}%,0,0)` }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' }));
-  clearTimeout(restT); restT = setTimeout(rest, 360);
+  if (key(next) === key(cur)) { wrap.style.transform = ''; wrap.style.opacity = ''; return }
+  const dir = delta || (next > cur ? 1 : -1);
+  /* Instant: the new day is drawn in the same frame, then slides in on the GPU (no waiting for an exit animation) */
+  busy = true;
+  page.blur();
+  wrap.classList.remove('slide');
+  cur = next; load();
+  wrap.style.transform = `translate3d(${dir * 24}%,0,0)`; wrap.style.opacity = '.4';
+  requestAnimationFrame(() => {
+    wrap.classList.add('slide');
+    wrap.style.transform = ''; wrap.style.opacity = '';
+    busy = false;
+    setTimeout(() => wrap.classList.remove('slide'), 150);
+  });
 }
-/* A swipe has brought another day to the middle: that is now the open day */
-function arrive(i){
-  if (busy || i === live || i < 0 || i >= SLOTS) return;
-  over = null; leave(); turn(dateAt(i), i); dress(1);
-}
-let finger = false, near = MID;
-function rest(){
-  if (finger || !mcw || main.clientWidth !== mcw) return;
-  const p = main.scrollLeft / mw, i = Math.round(p); if (Math.abs(p - i) * mw < 8) arrive(i);
-  over = null;
-  if (live < 4 || live > SLOTS - 5) { base = cur; live = MID; place() }
-  dress();
-}
-main.addEventListener('scroll', () => {
-  if (!mcw || main.clientWidth !== mcw) return;
-  const p = main.scrollLeft / mw, i = Math.round(p);
-  if (i !== live && Math.abs(p - i) < .045) arrive(i);
-  else if (i !== near) dress(1, i);
-  near = i;
-  clearTimeout(restT); restT = setTimeout(rest, 140);
-}, { passive: true });
-main.addEventListener('touchstart', () => {
-  finger = true; over = null; if (!mcw) return;
-  const p = main.scrollLeft / mw, i = Math.round(p); if (Math.abs(p - i) < .2) arrive(i);
-  dress();
-}, { passive: true });
-for (const ev of ['touchend', 'touchcancel']) main.addEventListener(ev, e => { finger = e.touches.length > 0; clearTimeout(restT); restT = setTimeout(rest, 200) }, { passive: true });
-scroller.addEventListener('scroll', () => liveDay.classList.toggle('under', scroller.scrollTop > 0), { passive: true });
-if (window.ResizeObserver) { new ResizeObserver(() => { if (main.clientWidth !== mcw) { place(); soon() } }).observe(main); new ResizeObserver(headroom).observe(topGlass) }
-else addEventListener('resize', () => { place(); headroom() });
-/* Typing never happens behind the glass: bring the line back into view if the cursor moves up under it */
-document.addEventListener('selectionchange', () => {
-  if (drag || document.activeElement !== page || !scroller.scrollTop) return;
-  const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return; const ln = caretLine(); if (!ln) return;
-  const r = s.getRangeAt(0).getClientRects()[0] || ln.getBoundingClientRect(), gap = r.top - topGlass.getBoundingClientRect().bottom;
-  if (gap < 0) scroller.scrollTop += gap - 6;
-});
 
 /* Editing */
 try { document.execCommand('defaultParagraphSeparator', false, 'div') } catch(e) {}
@@ -801,6 +688,33 @@ page.addEventListener('blur', () => { setTimeout(() => { if (document.activeElem
 document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) save(); if (!document.hidden && !busy && document.activeElement !== page) { const t = today(); if (window._lastSeen && key(window._lastSeen) !== key(t) && key(cur) === key(window._lastSeen)) { cur = t; load() } window._lastSeen = t } });
 window._lastSeen = today();
 window.addEventListener('pagehide', () => { if (saveTimer) save() });
+
+/* Swipe */
+let sx = 0, sy = 0, st = 0, mode = null, dx = 0;
+main.addEventListener('touchstart', e => {
+  if (busy || e.touches.length > 1) { mode = 'x'; return }
+  sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); mode = null; dx = 0;
+}, { passive: true });
+main.addEventListener('touchmove', e => {
+  if (mode === 'x' || mode === 'v') return;
+  const x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy;
+  if (!mode) {
+    if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
+    mode = Math.abs(x) > Math.abs(y) * 1.3 ? 'h' : 'v';
+    if (mode === 'v') return;
+  }
+  e.preventDefault();
+  dx = x;
+  wrap.style.transform = `translateX(${dx}px)`;
+  wrap.style.opacity = String(1 - Math.min(Math.abs(dx) / innerWidth, .6));
+}, { passive: false });
+main.addEventListener('touchend', () => {
+  if (mode !== 'h') return;
+  mode = null;
+  const fast = Math.abs(dx) > 30 && Date.now() - st < 250;
+  if (Math.abs(dx) > 70 || fast) go(dx < 0 ? 1 : -1);
+  else { wrap.classList.add('slide'); wrap.style.transform = ''; wrap.style.opacity = ''; setTimeout(() => wrap.classList.remove('slide'), 190) }
+});
 
 /* Trackpad: two-finger swipe left/right changes day (one step per gesture) */
 let wx = 0, wLock = false, wTimer = 0, wAt = 0;
@@ -938,7 +852,7 @@ function updateBar(){
   if (barShut === ln) { bar.hidden = true; return }
   if (nx) { $('barNext').innerHTML = `Sent to <b>${DAY[nx.d.getDay()].slice(0,3)} ${nx.d.getDate()} ${MON[nx.d.getMonth()]}</b>${nx.m ? ' · ' + nx.m : ''} · Open ›`; $('barRow').hidden = false; $('barNext').onclick = () => { bar.hidden = true; go(0, nx.d) } }
   else $('barRow').hidden = true;
-  bar.style.top = (wrap.offsetTop + ln.offsetTop + ln.offsetHeight + 6) + 'px';
+  bar.style.top = (ln.offsetTop + ln.offsetHeight + 6) + 'px';
   bar.hidden = false;
 }
 document.addEventListener('selectionchange', () => { const ln = caretLine(); if (barShut && ln !== barShut) barShut = null; updateBar() });
@@ -1036,7 +950,7 @@ function dragStart(el, y){
 }
 function dragLoop(){
   const d = drag; if (!d) return;
-  const sr = scroller.getBoundingClientRect(), gt = topGlass.offsetHeight, rel = d.y - sr.top - gt, vh = sr.height - gt;
+  const sr = scroller.getBoundingClientRect(), rel = d.y - sr.top, vh = sr.height;
   let sp = 0; if (rel < 70) sp = -Math.ceil((70 - rel) / 5); else if (rel > vh - 70) sp = Math.ceil((rel - vh + 70) / 5);
   if (sp) scroller.scrollTop += sp;
   const dy = d.y - d.y0 + (scroller.scrollTop - d.st0); d.maxMove = Math.max(d.maxMove, Math.abs(d.y - d.y0));
@@ -1309,11 +1223,11 @@ if ('serviceWorker' in navigator) {
 
 /* Until the second part loads, changed keys are remembered and handed to sync when it arrives */
 window._nlq = []; window.noteLocal = k => { if (window._nlq) window._nlq.push(k) };
-place(); load(); headroom();
+load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=46'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=47'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>
