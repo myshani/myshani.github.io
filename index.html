@@ -427,7 +427,16 @@ function withFast0(text, d){
   lines[i] = lines[i].replace(/\s*·\s*(NIRJALA EKADASHI|EKADASHI|MAHASHIVRATRI)(\s*\+\s*MAHASHIVRATRI)?\s*$/, '') + ' · ' + f;
   return lines.join('\n');
 }
-const fill = d => withFast((d.getDay() === 0 ? tplSun() : tpl()).replace(/\{date\}/g, longDate(d)), d);
+/* Extra daily-list lines on chosen weekdays (setting shani:dmDays, e.g. {"2":["Fast"]} = every Tuesday) */
+function withDays(text, d){
+  let ex = null; try { ex = JSON.parse(S.get('shani:dmDays') || '{}')[d.getDay()] } catch (e) {}
+  if (!Array.isArray(ex) || !ex.length) return text;
+  const L = text.split('\n'); let end = L.length - 1; while (end > 0 && !isRuleT(L[end].trim())) end--;
+  const add = ex.filter(x => x && !L.some(l => stripMark(l.trim()).toLowerCase() === String(x).toLowerCase()));
+  if (end <= 0 || !add.length) return text;
+  L.splice(end, 0, ...add); return L.join('\n');
+}
+const fill = d => withDays(withFast((d.getDay() === 0 ? tplSun() : tpl()).replace(/\{date\}/g, longDate(d)), d), d);
 
 let cur = today();
 let saveTimer = null;
@@ -1227,7 +1236,7 @@ load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=47'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=48'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>
