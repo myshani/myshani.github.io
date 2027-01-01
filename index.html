@@ -413,12 +413,14 @@ const FASTS = {"2026-12-04":"EKADASHI","2026-12-20":"EKADASHI","2027-01-03":"EKA
 const FOOD = /^2 PM - Midnight \(Food\)/;
 /* Friends' accounts use the simple page (Quotation, Work, Personal, Daily list): no food line, fasts or Dispatches */
 const simpleLayout = () => S.get('shani:layout') === 'simple';
-/* Goal notes next to 10K steps (25–31 Dec 2026: 88 kg; 1 Jan–31 Mar 2027: 86 kg) (brackets, so habit tracking still sees "10K steps") */
+/* Goal notes next to 10K steps (25–31 Dec 2026: 88 kg; January 2027: 89 kg; monthly targets) (brackets, so habit tracking still sees "10K steps") */
 function withGoal(text, d){
   /* Owner's layout only (friends use the simple layout, so they never get this) */
   const k = key(d); if (simpleLayout()) return text;
+  /* The 86 kg / March goal was withdrawn: remove it wherever it was already written */
+  text = text.replace(/\s*\(Reach 86 kg by 31st March 2027\)/gi, '');
   const note = k >= '2026-12-25' && k <= '2026-12-31' ? 'Reach 88 kg by 31st December 2026'
-             : k >= '2027-01-01' && k <= '2027-03-31' ? 'Reach 86 kg by 31st March 2027' : null;
+             : k >= '2027-01-01' && k <= '2027-01-31' ? 'Reach 89 kg by 31st January 2027' : null;
   if (!note) return text;
   return text.replace(/^(\s*10\s*k\s*steps\b)(?![^\n]*\d+ kg)/im, `$1 (${note})`);
 }
@@ -1240,7 +1242,7 @@ load();
 checkReminders();
 
 /* The less-used parts (sign-in, sync, reminders setup, search, review, import, repeats list) load right after the page is on screen */
-requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=50'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
+requestAnimationFrame(() => setTimeout(function more(n){ const t = document.createElement('script'); t.src = 'more.js?v=51'; t.onerror = () => { t.remove(); if (n < 6) setTimeout(() => more(n + 1), 800 * (n + 1)) }; document.body.appendChild(t) }, 0, 0));
 </script>
 </body>
 </html>
